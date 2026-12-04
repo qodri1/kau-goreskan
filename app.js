@@ -49,14 +49,14 @@
 
   const HOLD_TIME = 0.10;
   const HEART_SPAWN_EVERY = 2;
-  const HEART_MAX_PARTICLES = 100;
+  const HEART_MAX_PARTICLES = 120;
 
   const palette = [
-    ["#ffb6cb", "#e664a0"],
-    ["#ff8fc0", "#dc4c99"],
-    ["#ffd0e8", "#e88bbd"],
-    ["#c9c7ff", "#8983df"],
-    ["#f4b7ff", "#bd78dc"]
+    ["#ff75b5", "#ff2e83"],
+    ["#ffa6d6", "#e84393"],
+    ["#d6a2ff", "#9b59b6"],
+    ["#ff9e9e", "#ff4d6d"],
+    ["#ffd166", "#f77f00"]
   ];
 
   const state = {
@@ -178,68 +178,78 @@
   }
 
   // ==========================================
-  // GAMBAR HATI
+  // GAMBAR HATI GAYA BARU
   // ==========================================
 
-  function drawHeart(x, y, size, colors, face = true) {
-    if (size < 2) return;
-
-    const [fill, outline] = colors;
-
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(size / 16, size / 16);
-
+  function traceHeartPath(size) {
     ctx.beginPath();
+    const s = size / 16;
 
     for (let i = 0; i <= 48; i++) {
-      const t = i / 48 * Math.PI * 2;
-
-      const px = 16 * Math.sin(t) ** 3;
+      const t = (i / 48) * Math.PI * 2;
+      const px = 16 * Math.sin(t) ** 3 * s;
       const py = -(
         13 * Math.cos(t) -
         5 * Math.cos(2 * t) -
         2 * Math.cos(3 * t) -
         Math.cos(4 * t)
-      );
+      ) * s;
 
-      i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
     }
 
     ctx.closePath();
-    ctx.fillStyle = fill;
+  }
+
+  function drawHeart(x, y, size, colors, glowing = false) {
+    if (size < 2) return;
+
+    const [c1, c2] = colors;
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    const grad = ctx.createRadialGradient(
+      -size * 0.2,
+      -size * 0.25,
+      size * 0.08,
+      0,
+      0,
+      size * 1.15
+    );
+    grad.addColorStop(0, "#ffffff");
+    grad.addColorStop(0.25, c1);
+    grad.addColorStop(1, c2);
+
+    traceHeartPath(size);
+
+    if (glowing) {
+      ctx.shadowBlur = size * 0.9;
+      ctx.shadowColor = c2;
+    }
+
+    ctx.fillStyle = grad;
     ctx.fill();
 
-    ctx.lineWidth = Math.max(0.8, size / 9);
-    ctx.strokeStyle = outline;
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = Math.max(1, size * 0.08);
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.78)";
     ctx.stroke();
 
+    // Kilau kecil di sudut kiri atas hati
     ctx.beginPath();
-    ctx.ellipse(-8, -5, 3.2, 1.8, -0.6, 0, Math.PI * 2);
-    ctx.fillStyle = "#fff";
+    ctx.ellipse(
+      -size * 0.28,
+      -size * 0.18,
+      size * 0.16,
+      size * 0.08,
+      -0.55,
+      0,
+      Math.PI * 2
+    );
+    ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
     ctx.fill();
-
-    if (face && size >= 15) {
-      ctx.fillStyle = "#ef91b7";
-
-      ctx.beginPath();
-      ctx.arc(-8, 5, 1.8, 0, 7);
-      ctx.arc(8, 5, 1.8, 0, 7);
-      ctx.fill();
-
-      ctx.fillStyle = "#3c1e32";
-
-      ctx.beginPath();
-      ctx.arc(-5, 1.5, 1.1, 0, 7);
-      ctx.arc(5, 1.5, 1.1, 0, 7);
-      ctx.fill();
-
-      ctx.beginPath();
-      ctx.arc(0, 5, 2, 0, Math.PI);
-      ctx.strokeStyle = "#3c1e32";
-      ctx.lineWidth = 1;
-      ctx.stroke();
-    }
 
     ctx.restore();
   }
@@ -249,9 +259,7 @@
     ctx.translate(x, y);
 
     ctx.beginPath();
-
-    const k = 0.28;
-
+    const k = 0.24;
     const pts = [
       [0, -s],
       [s * k, -s * k],
@@ -268,6 +276,8 @@
     );
 
     ctx.closePath();
+    ctx.shadowBlur = s * 1.6;
+    ctx.shadowColor = color;
     ctx.fillStyle = color;
     ctx.fill();
 
@@ -275,11 +285,11 @@
   }
 
   // ==========================================
-  // PARTIKEL HATI
+  // PARTIKEL HATI (MELAYANG, BERPUTAR, BINTANG)
   // ==========================================
 
   function spawnHearts(x, y, count, scale, celebration = false) {
-    const amount = celebration ? Math.max(count, 7) : count;
+    const amount = celebration ? Math.max(count, 9) : count;
 
     for (
       let i = 0;
@@ -290,28 +300,42 @@
         Math.floor(Math.random() * palette.length)
       ];
 
-      const angle = rand(0, Math.PI * 2);
-      const speed = celebration ? rand(1.2, 4.2) : rand(0.7, 2.5);
+      const angle = rand(-Math.PI * 0.9, -Math.PI * 0.1);
+      const spreadAngle = rand(0, Math.PI * 2);
+      const speed = celebration ? rand(1.6, 4.8) : rand(0.9, 2.8);
+
+      const vx = celebration
+        ? Math.cos(spreadAngle) * speed * scale
+        : Math.cos(angle) * speed * 0.65 * scale;
+
+      const vy = celebration
+        ? Math.sin(spreadAngle) * speed * scale - 1.5 * scale
+        : -rand(1.8, 4.2) * scale;
+
+      const r = Math.random();
+      const kind = r < 0.68 ? "heart" : (r < 0.88 ? "spark" : "ring");
 
       hearts.push({
-        kind: Math.random() < 0.78 ? "heart" : "spark",
-        x: x + rand(-38, 38) * scale,
-        y: y + rand(-30, 30) * scale,
-        vx: Math.cos(angle) * speed * scale,
-        vy: celebration
-          ? rand(-4.8, -1.2) * scale
-          : rand(-3.5, -1.4) * scale,
+        kind,
+        x: x + rand(-24, 24) * scale,
+        y: y + rand(-18, 18) * scale,
+        vx,
+        vy,
         size: rand(
-          celebration ? 9 : 8,
-          celebration ? 25 : 20
+          celebration ? 10 : 9,
+          celebration ? 28 : 22
         ) * scale,
         life: Math.floor(
-          rand(celebration ? 42 : 30, celebration ? 88 : 61)
+          rand(celebration ? 48 : 34, celebration ? 95 : 68)
         ),
-        phase: rand(0, 6.28),
+        maxLife: 0,
+        phase: rand(0, Math.PI * 2),
+        spinSpeed: rand(-0.04, 0.04),
         colors,
-        rotation: rand(-0.35, 0.35)
+        rotation: rand(-0.4, 0.4)
       });
+
+      hearts[hearts.length - 1].maxLife = hearts[hearts.length - 1].life;
     }
   }
 
@@ -319,11 +343,12 @@
     for (let i = hearts.length - 1; i >= 0; i--) {
       const p = hearts[i];
 
-      p.x += p.vx + Math.sin(p.phase) * 1.5 * scale;
+      p.x += p.vx + Math.cos(p.phase * 1.4) * 1.35 * scale;
       p.y += p.vy;
-
-      p.vx *= 0.992;
-      p.phase += 0.13;
+      p.vy -= 0.025 * scale; // Efek melayang naik perlahan
+      p.vx *= 0.985;
+      p.rotation += p.spinSpeed;
+      p.phase += 0.12;
       p.life--;
 
       if (p.life <= 0) {
@@ -331,109 +356,120 @@
         continue;
       }
 
-      const fade = Math.min(1, p.life / 22);
-      const size = p.size * fade;
+      const progress = p.life / p.maxLife;
+      const fade = Math.min(1, progress * 2.2);
+      const size = p.size * (0.4 + 0.6 * fade);
+
+      ctx.save();
+      ctx.globalAlpha = fade;
 
       if (p.kind === "heart") {
-        ctx.save();
         ctx.translate(p.x, p.y);
-        ctx.rotate(p.rotation + Math.sin(p.phase) * 0.12);
-        drawHeart(0, 0, size, p.colors, false);
-        ctx.restore();
+        ctx.rotate(p.rotation + Math.sin(p.phase) * 0.18);
+        drawHeart(0, 0, size, p.colors, true);
+      } else if (p.kind === "ring") {
+        const ringR = (1 - progress) * 32 * scale + 6 * scale;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, ringR, 0, Math.PI * 2);
+        ctx.strokeStyle = p.colors[0];
+        ctx.lineWidth = Math.max(1.2, 2.5 * scale * progress);
+        ctx.stroke();
       } else {
         sparkle(
           p.x,
           p.y,
-          size * 0.9 * (0.45 + 0.55 * Math.sin(p.phase * 2)),
-          "#fff4fc"
+          size * 0.85 * (0.5 + 0.5 * Math.sin(p.phase * 2.5)),
+          p.colors[0]
         );
       }
+
+      ctx.restore();
     }
 
+    // Hati utama di atas gesture
     for (const p of bigPoints) {
-      const cy = p.y - (p.grand ? 78 : 65) * scale;
+      const cy = p.y - (p.grand ? 84 : 68) * scale;
 
       if (p.grand) {
-        const pulse =
+        const beat =
           1 +
-          0.16 * Math.sin(now * 5.5) +
-          0.035 * Math.sin(now * 12);
+          0.18 * Math.pow(Math.abs(Math.sin(now * 4.5)), 2.2);
 
-        const size = 43 * scale * pulse;
+        const mainSize = 46 * scale * beat;
 
-        ctx.save();
-        ctx.globalAlpha = 0.2 + 0.12 * Math.sin(now * 4);
-        ctx.shadowBlur = 38 * scale;
-        ctx.shadowColor = "#ff4fa3";
-
-        drawHeart(
-          p.x,
-          cy,
-          size * 1.55,
-          ["#ff83c5", "#ff3d91"],
-          false
-        );
-
-        ctx.restore();
-
-        drawHeart(
-          p.x,
-          cy,
-          size,
-          ["#ffb2dc", "#ff4b9b"],
-          false
-        );
-
-        drawHeart(
-          p.x,
-          cy,
-          size * 0.66,
-          ["#ffe0f0", "#f36bb0"],
-          false
-        );
-
-        for (let k = 0; k < 8; k++) {
-          const a = now * 1.25 + k * Math.PI / 4;
-          const r = 65 * scale + Math.sin(now * 3 + k) * 7 * scale;
-
-          drawHeart(
-            p.x + Math.cos(a) * r,
-            cy + Math.sin(a) * r * 0.72,
-            (10 + 3 * Math.sin(now * 4 + k)) * scale,
-            palette[k % palette.length],
-            false
-          );
+        // Cincin gelombang hati dua tangan
+        for (let ring = 0; ring < 2; ring++) {
+          const wave = ((now * 1.1 + ring * 0.5) % 1);
+          ctx.save();
+          ctx.globalAlpha = (1 - wave) * 0.55;
+          ctx.beginPath();
+          ctx.arc(p.x, cy, (24 + wave * 62) * scale, 0, Math.PI * 2);
+          ctx.strokeStyle = ring === 0 ? "#ff75b5" : "#d6a2ff";
+          ctx.lineWidth = 3 * scale * (1 - wave);
+          ctx.stroke();
+          ctx.restore();
         }
 
-        for (let k = 0; k < 14; k++) {
-          const a = now * 1.8 + k * Math.PI / 7;
-          const r = 88 * scale;
+        drawHeart(
+          p.x,
+          cy,
+          mainSize,
+          ["#ff85c0", "#ff1e7a"],
+          true
+        );
 
+        // Orbit mini hati & bintang
+        for (let k = 0; k < 8; k++) {
+          const a = now * 1.5 + (k * Math.PI) / 4;
+          const rx = 74 * scale;
+          const ry = 46 * scale;
+          const hx = p.x + Math.cos(a) * rx;
+          const hy = cy + Math.sin(a) * ry;
+
+          ctx.save();
+          ctx.translate(hx, hy);
+          ctx.rotate(Math.cos(a) * 0.45);
+          drawHeart(
+            0,
+            0,
+            (11 + 3 * Math.sin(now * 5 + k)) * scale,
+            palette[k % palette.length],
+            true
+          );
+          ctx.restore();
+        }
+
+        for (let k = 0; k < 10; k++) {
+          const a = -now * 2.1 + (k * Math.PI) / 5;
+          const r = 92 * scale;
           sparkle(
             p.x + Math.cos(a) * r,
-            cy + Math.sin(a) * r * 0.62,
-            (3 + 2 * Math.sin(now * 6 + k)) * scale,
-            k % 2 ? "#fff4a8" : "#ffffff"
+            cy + Math.sin(a) * r * 0.65,
+            (4 + 2.5 * Math.sin(now * 7 + k)) * scale,
+            k % 2 ? "#ffe66d" : "#ffffff"
           );
         }
       } else {
-        const pulse = 1 + 0.14 * Math.sin(now * 8);
-        const size = 30 * scale * pulse;
+        const beat =
+          1 +
+          0.16 * Math.pow(Math.abs(Math.sin(now * 6)), 2);
+        const size = 32 * scale * beat;
 
         drawHeart(
           p.x,
           cy,
           size,
-          ["#ffc2e0", "#ed78b5"]
+          ["#ff9ebb", "#f0387e"],
+          true
         );
 
-        for (let k = 0; k < 3; k++) {
-          const a = now * 2.5 + k * 2.094;
-
+        for (let k = 0; k < 4; k++) {
+          const a = now * 2.8 + (k * Math.PI) / 2;
           sparkle(
-            p.x + Math.cos(a) * 42 * scale,
-            cy + Math.sin(a) * 34 * scale,
-            6 * scale
+            p.x + Math.cos(a) * 44 * scale,
+            cy + Math.sin(a) * 32 * scale,
+            6.5 * scale,
+            "#fff0f6"
           );
         }
       }
@@ -618,7 +654,6 @@
       "#5dffb5"
     ];
 
-    // Cahaya panggung
     for (let i = 0; i < 8; i++) {
       const color = colors[i % colors.length];
       const x0 = (i + 0.5) * w / 8;
@@ -696,7 +731,6 @@
       }
     });
 
-    // Laser silang
     for (let i = 0; i < 4; i++) {
       const y = (0.18 + i * 0.2) * h + Math.sin(now * 2 + i) * h * 0.09;
       const x = (0.5 + Math.sin(now * 1.5 + i * 1.7) * 0.42) * w;
@@ -717,7 +751,6 @@
       l.restore();
     }
 
-    // Partikel cahaya
     for (let i = 0; i < 34; i++) {
       const x = (
         (i * 83 + now * 38 * (i % 2 ? 1 : -1)) %
@@ -878,7 +911,6 @@
       const now = performance.now() / 1000;
       const isFlipped = state.front;
 
-      // Kamera depan dibalik horizontal agar tidak mirror
       ctx.save();
       if (isFlipped) {
         ctx.translate(w, 0);
@@ -898,7 +930,6 @@
       const heartPts = [];
       const bigPts = [];
 
-      // Sinkronkan koordinat X tangan dengan arah flip
       const normalizedHands = hands.map(hand =>
         hand.map(p => ({
           x: isFlipped ? 1 - p.x : p.x,
@@ -925,7 +956,7 @@
           heartPts.push({
             x: px,
             y: py,
-            count: 2
+            count: 3
           });
 
           bigPts.push({
@@ -965,7 +996,6 @@
         drawSkeleton(lm);
       });
 
-      // Gesture hati dua tangan
       if (center) {
         const p = {
           x: center.x * w,
@@ -974,7 +1004,7 @@
 
         heartPts.push({
           ...p,
-          count: 7,
+          count: 9,
           celebration: true
         });
 
