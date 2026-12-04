@@ -1,4 +1,3 @@
-
 (() => {
   const video = document.getElementById("inputVideo");
   const canvas = document.getElementById("outputCanvas");
@@ -877,9 +876,16 @@
       const h = canvas.height;
       const scale = w / 640;
       const now = performance.now() / 1000;
+      const isFlipped = state.front;
 
-      // Kamera ditampilkan tanpa mirror
+      // Kamera depan dibalik horizontal agar tidak mirror
+      ctx.save();
+      if (isFlipped) {
+        ctx.translate(w, 0);
+        ctx.scale(-1, 1);
+      }
       ctx.drawImage(video, 0, 0, w, h);
+      ctx.restore();
 
       const hands = state.lastHands || [];
 
@@ -892,10 +898,10 @@
       const heartPts = [];
       const bigPts = [];
 
-      // Koordinat tangan tidak dibalik
+      // Sinkronkan koordinat X tangan dengan arah flip
       const normalizedHands = hands.map(hand =>
         hand.map(p => ({
-          x: p.x,
+          x: isFlipped ? 1 - p.x : p.x,
           y: p.y,
           z: p.z
         }))
@@ -938,6 +944,10 @@
 
         const x = lm[0].x * w;
         const y = lm[0].y * h;
+        const rawLabel = state.lastHanded?.[i]?.label;
+        const handLabel = isFlipped
+          ? (rawLabel === "Left" ? "Kanan" : "Kiri")
+          : (rawLabel === "Left" ? "Kiri" : "Kanan");
 
         ctx.save();
 
@@ -945,7 +955,7 @@
         ctx.font = `600 ${Math.max(12, 14 * scale)}px DM Sans`;
 
         ctx.fillText(
-          `${state.lastHanded?.[i]?.label === "Left" ? "Kiri" : "Kanan"}: ${up.filter(Boolean).length} jari${gesture ? " | " + gesture : ""}`,
+          `${handLabel}: ${up.filter(Boolean).length} jari${gesture ? " | " + gesture : ""}`,
           x - 60 * scale,
           y + 40 * scale
         );
@@ -983,8 +993,6 @@
         counts.heart > 0 ||
         counts.disco > 0;
 
-      // Musik hanya dipicu saat gerakan baru muncul.
-      // Gerakan lain tidak memotong lagu yang sedang berjalan.
       if (gestureActive && !gestureWasActive) {
         playMusicOnGesture();
       }
@@ -1028,6 +1036,10 @@
 
         const mctx = maskCanvas.getContext("2d");
 
+        if (isFlipped) {
+          mctx.translate(w, 0);
+          mctx.scale(-1, 1);
+        }
         mctx.drawImage(
           state.lastMask,
           0,
@@ -1042,6 +1054,11 @@
 
         const pctx = personCanvas.getContext("2d");
 
+        pctx.save();
+        if (isFlipped) {
+          pctx.translate(w, 0);
+          pctx.scale(-1, 1);
+        }
         pctx.drawImage(
           video,
           0,
@@ -1049,6 +1066,7 @@
           w,
           h
         );
+        pctx.restore();
 
         pctx.globalCompositeOperation = "destination-in";
         pctx.drawImage(maskCanvas, 0, 0, w, h);
