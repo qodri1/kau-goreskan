@@ -11,7 +11,14 @@ body{margin:0;background:radial-gradient(ellipse at 50% -20%,#1b2440 0,transpare
 .camera-card{padding:19px}.camera-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}.camera-title{font-weight:700;font-size:15px}.camera-sub{color:var(--muted);font-size:11px;margin-top:4px}
 .status-pill{border:1px solid var(--line);border-radius:20px;padding:7px 10px;font-size:9px;letter-spacing:1px;color:#9ca8bb;display:flex;align-items:center;gap:7px}.status-pill i{width:6px;height:6px;border-radius:50%;background:#64748b}.status-pill.on{color:#75e5c5;border-color:rgba(117,229,197,.25)}.status-pill.on i{background:#75e5c5;box-shadow:0 0 9px #75e5c5}
 .stage{position:relative;background:#080c15;border-radius:13px;overflow:hidden;aspect-ratio:4/3;display:grid;place-items:center;border:1px solid rgba(255,255,255,.06)}
-#inputVideo{display:none}#outputCanvas{width:100%;height:100%;object-fit:contain;display:block;transform:scaleX(-1)}
+#inputVideo{display:none}
+#outputCanvas{
+  width:100%;
+  height:100%;
+  object-fit:contain;
+  display:block;
+  transform:none;
+}
 .stage-placeholder{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:9px;color:#9aa7bb;text-align:center}.stage-placeholder strong{font-size:14px;color:#e9edf7}.stage-placeholder span{font-size:11px}.camera-icon{font-size:36px;color:#a99aff}.stage-label{position:absolute;bottom:12px;left:14px;font-size:8px;letter-spacing:1.4px;color:#e5e9f3;background:rgba(5,9,17,.55);padding:7px 9px;border-radius:5px}.stage-label span{color:#a99aff}
 .camera-actions{display:flex;gap:9px;margin-top:15px}.btn{border:0;border-radius:9px;padding:11px 15px;font:600 12px "DM Sans";cursor:pointer;transition:.2s}.btn:disabled{opacity:.35;cursor:not-allowed}.btn-primary{background:#9a83ff;color:#0b1020;box-shadow:0 7px 20px rgba(154,131,255,.18)}.btn-primary:hover:not(:disabled){background:#b0a0ff;transform:translateY(-1px)}.btn-secondary{background:#263249;color:#dce4f2}.btn-secondary:hover:not(:disabled){background:#34415b}.btn-ghost{background:transparent;border:1px solid var(--line);color:#dce4f2;font-size:18px;padding:7px 13px}
 .camera-foot{display:flex;justify-content:space-between;margin-top:13px;color:#8794aa;font-size:10px}.key-dot{display:inline-block;width:6px;height:6px;background:#69dcb8;border-radius:50%;margin-right:5px}
