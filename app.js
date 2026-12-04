@@ -27,7 +27,6 @@
     if (musicIsPlaying) return;
 
     musicIsPlaying = true;
-
     backgroundMusic.currentTime = 0;
 
     backgroundMusic.play().catch(error => {
@@ -63,6 +62,8 @@
     stream: null,
     running: false,
     processing: false,
+    starting: false,
+    sessionId: 0,
     lastHands: [],
     lastMask: null,
     lastHanded: [],
@@ -78,7 +79,6 @@
     },
     discoLocked: false,
     discoLockCooldownUntil: 0,
-    discoBurstTime: -10,
     frame: 0,
     lastFps: performance.now(),
     fpsCount: 0,
@@ -101,10 +101,7 @@
   let raf = 0;
 
   const rand = (a, b) => a + Math.random() * (b - a);
-
-  const dist = (a, b) =>
-    Math.hypot(a.x - b.x, a.y - b.y);
-
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const handSize = lm => dist(lm[0], lm[9]) + 1e-6;
 
   // ==========================================
@@ -604,7 +601,7 @@
   }
 
   // ==========================================
-  // EFEK LASER METAL / ROCK (KEREN & LATCH)
+  // EFEK LASER METAL / ROCK
   // ==========================================
 
   function hsv(h, s = 1, v = 1) {
@@ -677,7 +674,6 @@
     layer.height = h;
     const l = layer.getContext("2d");
 
-    // Vignette & atmosfer panggung gelap neon
     const bgGrad = l.createRadialGradient(
       w * 0.5,
       h * 0.45,
@@ -702,7 +698,6 @@
 
     const beatPulse = 0.65 + 0.35 * Math.sin(now * 10);
 
-    // 1. Sorot lampu panggung (volumetric spotlights)
     const beamCount = power >= 2 ? 7 : 5;
     for (let i = 0; i < beamCount; i++) {
       const color = colors[(i + Math.floor(now * 1.5)) % colors.length];
@@ -729,7 +724,6 @@
       l.restore();
     }
 
-    // 2. Cincin shockwave laser di tengah layar
     for (let rIdx = 0; rIdx < 2; rIdx++) {
       const prog = (now * 0.95 + rIdx * 0.5) % 1;
       const radius = (30 + prog * Math.min(w, h) * 0.58);
@@ -748,7 +742,6 @@
       l.restore();
     }
 
-    // 3. Sinar laser tajam + titik pantul (lens flare)
     const emitters = [
       [0.0, 0.0],
       [0.5, 0.0],
@@ -785,7 +778,6 @@
         l.save();
         l.globalCompositeOperation = "screen";
 
-        // Outer neon glow
         l.beginPath();
         l.moveTo(ox, oy);
         l.lineTo(tx, ty);
@@ -796,7 +788,6 @@
         l.shadowColor = color;
         l.stroke();
 
-        // White-hot laser core
         l.beginPath();
         l.moveTo(ox, oy);
         l.lineTo(tx, ty);
@@ -806,7 +797,6 @@
         l.shadowBlur = 8 * scale;
         l.stroke();
 
-        // Titik flare di area tengah/pantulan
         const fx = w * 0.5 + Math.cos(angle + Math.PI) * (95 + 65 * Math.cos(now * 2 + k)) * scale;
         const fy = h * 0.5 + Math.sin(angle + Math.PI) * (75 + 55 * Math.sin(now * 2 + ei)) * scale;
 
@@ -820,7 +810,6 @@
       }
     });
 
-    // 4. Laser grid / scanning beam menyilang
     for (let i = 0; i < 3; i++) {
       const scanY = h * (0.2 + i * 0.3) + Math.sin(now * 3.6 + i * 2) * h * 0.12;
       const color = colors[(i + 1) % colors.length];
@@ -840,7 +829,6 @@
       l.restore();
     }
 
-    // 5. Partikel percikan laser (discoSparks)
     for (let i = discoSparks.length - 1; i >= 0; i--) {
       const s = discoSparks[i];
       s.x += s.vx;
@@ -878,7 +866,6 @@
       l.restore();
     }
 
-    // 6. Partikel cahaya melayang latar
     for (let i = 0; i < 42; i++) {
       const px = (
         (i * 79 + now * 55 * (i % 2 ? 1 : -1)) %
@@ -905,7 +892,6 @@
       l.restore();
     }
 
-    // Tampilkan orang di atas laser latar agar terasa berada di panggung laser
     if (personCanvas) {
       l.drawImage(personCanvas, 0, 0, w, h);
     }
@@ -915,7 +901,6 @@
     ctx.drawImage(layer, 0, 0);
     ctx.restore();
 
-    // Kilatan warna halus
     ctx.save();
     ctx.globalAlpha = I * (0.05 + 0.03 * Math.sin(now * 11));
     ctx.fillStyle = hsv(now * 120);
@@ -969,44 +954,61 @@
   // ==========================================
 
   async function initModels() {
-    if (!window.Hands || !window.SelfieSegmentation) {
+    if (!window.Hands) {
       throw new Error(
-        "Library MediaPipe gagal dimuat. Periksa koneksi internet."
+        "Library MediaPipe Hands gagal dimuat. Periksa koneksi internet."
       );
     }
 
-    handsDetector = new Hands({
-      locateFile: file =>
-        `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
-    });
+    if (!handsDetector) {
+      handsDetector = new Hands({
+        locateFile: file =>
+          `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+      });
 
-    handsDetector.setOptions({
-      maxNumHands: 2,
-      modelComplexity: 1,
-      minDetectionConfidence: 0.5,
-      minTrackingConfidence: 0.5
-    });
+      handsDetector.setOptions({
+        maxNumHands: 2,
+        modelComplexity: 1,
+        minDetectionConfidence: 0.5,
+        minTrackingConfidence: 0.5
+      });
 
-    handsDetector.onResults(processResults);
+      handsDetector.onResults(processResults);
+    }
 
-    segmenter = new SelfieSegmentation({
-      locateFile: file =>
-        `https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/${file}`
-    });
+    if (window.SelfieSegmentation && !segmenter) {
+      try {
+        segmenter = new SelfieSegmentation({
+          locateFile: file =>
+            `https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/${file}`
+        });
 
-    segmenter.setOptions({
-      modelSelection: 1
-    });
+        segmenter.setOptions({
+          modelSelection: 1
+        });
 
-    segmenter.onResults(processSegmentation);
+        segmenter.onResults(processSegmentation);
+      } catch (e) {
+        console.warn("SelfieSegmentation tidak aktif:", e);
+        segmenter = null;
+      }
+    }
   }
 
   // ==========================================
   // PROSES KAMERA DAN GESTURE
   // ==========================================
 
-  async function tick() {
-    if (!state.running || state.processing) return;
+  async function tick(currentSession) {
+    if (!state.running || currentSession !== state.sessionId) {
+      state.processing = false;
+      return;
+    }
+
+    if (state.processing) {
+      raf = requestAnimationFrame(() => tick(currentSession));
+      return;
+    }
 
     state.processing = true;
 
@@ -1016,7 +1018,9 @@
 
       if (!vw || !vh) {
         state.processing = false;
-        raf = requestAnimationFrame(tick);
+        if (state.running && currentSession === state.sessionId) {
+          raf = requestAnimationFrame(() => tick(currentSession));
+        }
         return;
       }
 
@@ -1025,18 +1029,25 @@
         canvas.height = vh;
       }
 
-      await handsDetector.send({
-        image: video
-      });
+      if (handsDetector) {
+        try {
+          await handsDetector.send({ image: video });
+        } catch (e) {
+          console.warn("handsDetector.send terlewat:", e);
+        }
+      }
 
       state.frame++;
 
-      if (state.frame % 4 === 0) {
+      if (segmenter && state.frame % 4 === 0) {
         try {
-          await segmenter.send({
-            image: video
-          });
+          await segmenter.send({ image: video });
         } catch (e) {}
+      }
+
+      if (!state.running || currentSession !== state.sessionId) {
+        state.processing = false;
+        return;
       }
 
       const w = canvas.width;
@@ -1115,16 +1126,13 @@
           : (rawLabel === "Left" ? "Kiri" : "Kanan");
 
         ctx.save();
-
         ctx.fillStyle = "#75f0c4";
         ctx.font = `600 ${Math.max(12, 14 * scale)}px DM Sans`;
-
         ctx.fillText(
           `${handLabel}: ${up.filter(Boolean).length} jari${gesture ? " | " + gesture : ""}`,
           x - 60 * scale,
           y + 40 * scale
         );
-
         ctx.restore();
 
         drawSkeleton(lm);
@@ -1149,7 +1157,7 @@
       }
 
       // ========================================
-      // LATCH MODE METAL / ROCK (TETAP AKTIF)
+      // LATCH MODE METAL / ROCK
       // ========================================
 
       if (counts.disco > 0 && now >= state.discoLockCooldownUntil) {
@@ -1159,7 +1167,6 @@
           state.power.disco = Math.max(state.power.disco, Math.min(2, counts.disco));
           spawnDiscoBurst(w, h, scale, 36);
         } else {
-          // Tunjukkan pose metal lagi setelah 1 detik untuk mematikan mode lock
           state.discoLocked = false;
           state.discoLockCooldownUntil = now + 1.0;
         }
@@ -1216,14 +1223,278 @@
 
       if (state.lastMask) {
         const maskCanvas = document.createElement("canvas");
-
         maskCanvas.width = w;
         maskCanvas.height = h;
-
         const mctx = maskCanvas.getContext("2d");
 
         if (isFlipped) {
           mctx.translate(w, 0);
           mctx.scale(-1, 1);
         }
-        m
+        mctx.drawImage(state.lastMask, 0, 0, w, h);
+
+        personCanvas = document.createElement("canvas");
+        personCanvas.width = w;
+        personCanvas.height = h;
+        const pctx = personCanvas.getContext("2d");
+
+        pctx.save();
+        if (isFlipped) {
+          pctx.translate(w, 0);
+          pctx.scale(-1, 1);
+        }
+        pctx.drawImage(video, 0, 0, w, h);
+        pctx.restore();
+
+        pctx.globalCompositeOperation = "destination-in";
+        pctx.drawImage(maskCanvas, 0, 0, w, h);
+        pctx.globalCompositeOperation = "source-over";
+      }
+
+      drawDisco(
+        discoActive,
+        state.power.disco,
+        now,
+        w,
+        h,
+        scale,
+        personCanvas
+      );
+
+      // ========================================
+      // PARTIKEL HATI
+      // ========================================
+
+      if (
+        state.frame % HEART_SPAWN_EVERY === 0 &&
+        hearts.length < HEART_MAX_PARTICLES
+      ) {
+        heartPts.forEach(p => {
+          spawnHearts(
+            p.x,
+            p.y,
+            p.count,
+            scale,
+            !!p.celebration
+          );
+        });
+      }
+
+      drawHearts(bigPts, scale, now);
+
+      // ========================================
+      // PETUNJUK GESTURE & STATUS METAL LOCK
+      // ========================================
+
+      ctx.save();
+      ctx.fillStyle = "rgba(5,9,17,.55)";
+      ctx.fillRect(
+        8,
+        h - 35,
+        Math.min(w - 16, Math.max(280, w - 16)),
+        27
+      );
+
+      ctx.fillStyle = "#fff";
+      ctx.font = `${Math.max(10, 12 * scale)}px DM Sans`;
+      ctx.fillText(
+        "Jempol bawah = Hujan + Petir | Love = Partikel hati | Metal = Laser (Tetap)",
+        16,
+        h - 17
+      );
+
+      if (state.discoLocked) {
+        ctx.fillStyle = "#ff4db8";
+        ctx.font = `700 ${Math.max(11, 13 * scale)}px DM Sans`;
+        ctx.textAlign = "right";
+        ctx.fillText(
+          "METAL LASER: AKTIF",
+          w - 16,
+          28 * scale
+        );
+      }
+      ctx.restore();
+
+      // ========================================
+      // FPS
+      // ========================================
+
+      state.fpsCount++;
+      const t = performance.now();
+
+      if (t - state.lastFps >= 1000) {
+        fpsLabel.textContent = `${state.fpsCount} FPS`;
+        state.fpsCount = 0;
+        state.lastFps = t;
+      }
+    } catch (err) {
+      console.error(err);
+      statusText.textContent = "Pemrosesan kamera mengalami kendala.";
+    } finally {
+      state.processing = false;
+      if (state.running && currentSession === state.sessionId) {
+        raf = requestAnimationFrame(() => tick(currentSession));
+      }
+    }
+  }
+
+  // ==========================================
+  // MULAI KAMERA
+  // ==========================================
+
+  async function startCamera() {
+    if (state.starting || state.running) return;
+    state.starting = true;
+    startBtn.disabled = true;
+
+    const currentSession = ++state.sessionId;
+    statusText.textContent = "Memuat model deteksi tangan…";
+
+    try {
+      await initModels();
+
+      if (currentSession !== state.sessionId) return;
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error(
+          "Kamera tidak didukung di konteks ini. Gunakan localhost atau HTTPS."
+        );
+      }
+
+      state.stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: state.front ? "user" : "environment",
+          width: { ideal: 640 },
+          height: { ideal: 480 }
+        },
+        audio: false
+      });
+
+      if (currentSession !== state.sessionId) {
+        state.stream.getTracks().forEach(t => t.stop());
+        state.stream = null;
+        return;
+      }
+
+      video.srcObject = state.stream;
+      await video.play();
+
+      if (currentSession !== state.sessionId) return;
+
+      state.running = true;
+      state.processing = false;
+      placeholder.hidden = true;
+
+      statusPill.classList.add("on");
+      statusPill.querySelector("span").textContent = "LIVE";
+      statusText.textContent = "Kamera aktif — tunjukkan gerakan tangan";
+
+      stopBtn.disabled = false;
+      flipBtn.disabled = false;
+
+      raf = requestAnimationFrame(() => tick(currentSession));
+    } catch (err) {
+      console.error(err);
+
+      if (currentSession === state.sessionId) {
+        statusText.textContent =
+          err.name === "NotAllowedError"
+            ? "Izin kamera ditolak. Izinkan akses kamera di browser."
+            : err.name === "NotFoundError"
+              ? "Perangkat kamera tidak ditemukan."
+              : (err.message || "Tidak dapat memulai kamera.");
+
+        startBtn.disabled = false;
+        stopBtn.disabled = true;
+        flipBtn.disabled = true;
+      }
+    } finally {
+      if (currentSession === state.sessionId) {
+        state.starting = false;
+      }
+    }
+  }
+
+  // ==========================================
+  // HENTIKAN KAMERA
+  // ==========================================
+
+  function stopCamera() {
+    state.sessionId++;
+    state.running = false;
+    state.starting = false;
+    state.processing = false;
+
+    if (raf) {
+      cancelAnimationFrame(raf);
+      raf = 0;
+    }
+
+    if (state.stream) {
+      state.stream.getTracks().forEach(t => t.stop());
+    }
+
+    state.stream = null;
+    video.srcObject = null;
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    placeholder.hidden = false;
+
+    statusPill.classList.remove("on");
+    statusPill.querySelector("span").textContent = "OFFLINE";
+    statusText.textContent = "Kamera dihentikan";
+
+    startBtn.disabled = false;
+    stopBtn.disabled = true;
+    flipBtn.disabled = true;
+
+    hearts.length = 0;
+    drops.length = 0;
+    discoSparks.length = 0;
+
+    state.lastHands = [];
+    state.lastMask = null;
+    state.lastHanded = [];
+    state.discoLocked = false;
+    state.discoLockCooldownUntil = 0;
+
+    state.lastSeen = {
+      rain: 0,
+      heart: 0,
+      disco: 0
+    };
+
+    gestureWasActive = false;
+    rainIntensity = 0;
+    discoIntensity = 0;
+    wasRain = false;
+  }
+
+  // ==========================================
+  // GANTI KAMERA
+  // ==========================================
+
+  flipBtn.addEventListener("click", async () => {
+    const wasRunning = state.running;
+
+    stopCamera();
+    state.front = !state.front;
+
+    if (wasRunning) {
+      await startCamera();
+    }
+  });
+
+  // ==========================================
+  // EVENT TOMBOL
+  // ==========================================
+
+  startBtn.addEventListener("click", startCamera);
+  stopBtn.addEventListener("click", stopCamera);
+
+  window.addEventListener("beforeunload", () => {
+    stopCamera();
+    backgroundMusic.pause();
+  });
+})();
