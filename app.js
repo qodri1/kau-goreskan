@@ -76,6 +76,9 @@
       heart: 1,
       disco: 1
     },
+    discoLocked: false,
+    discoLockCooldownUntil: 0,
+    discoBurstTime: -10,
     frame: 0,
     lastFps: performance.now(),
     fpsCount: 0,
@@ -84,6 +87,7 @@
 
   const hearts = [];
   const drops = [];
+  const discoSparks = [];
 
   let bolt = null;
   let boltTime = -10;
@@ -178,7 +182,7 @@
   }
 
   // ==========================================
-  // GAMBAR HATI GAYA BARU
+  // GAMBAR HATI
   // ==========================================
 
   function traceHeartPath(size) {
@@ -237,7 +241,6 @@
     ctx.strokeStyle = "rgba(255, 255, 255, 0.78)";
     ctx.stroke();
 
-    // Kilau kecil di sudut kiri atas hati
     ctx.beginPath();
     ctx.ellipse(
       -size * 0.28,
@@ -285,7 +288,7 @@
   }
 
   // ==========================================
-  // PARTIKEL HATI (MELAYANG, BERPUTAR, BINTANG)
+  // PARTIKEL HATI
   // ==========================================
 
   function spawnHearts(x, y, count, scale, celebration = false) {
@@ -345,7 +348,7 @@
 
       p.x += p.vx + Math.cos(p.phase * 1.4) * 1.35 * scale;
       p.y += p.vy;
-      p.vy -= 0.025 * scale; // Efek melayang naik perlahan
+      p.vy -= 0.025 * scale;
       p.vx *= 0.985;
       p.rotation += p.spinSpeed;
       p.phase += 0.12;
@@ -386,7 +389,6 @@
       ctx.restore();
     }
 
-    // Hati utama di atas gesture
     for (const p of bigPoints) {
       const cy = p.y - (p.grand ? 84 : 68) * scale;
 
@@ -397,7 +399,6 @@
 
         const mainSize = 46 * scale * beat;
 
-        // Cincin gelombang hati dua tangan
         for (let ring = 0; ring < 2; ring++) {
           const wave = ((now * 1.1 + ring * 0.5) % 1);
           ctx.save();
@@ -418,7 +419,6 @@
           true
         );
 
-        // Orbit mini hati & bintang
         for (let k = 0; k < 8; k++) {
           const a = now * 1.5 + (k * Math.PI) / 4;
           const rx = 74 * scale;
@@ -604,7 +604,7 @@
   }
 
   // ==========================================
-  // EFEK LASER METAL / ROCK
+  // EFEK LASER METAL / ROCK (KEREN & LATCH)
   // ==========================================
 
   function hsv(h, s = 1, v = 1) {
@@ -630,149 +630,282 @@
     )`;
   }
 
+  function spawnDiscoBurst(w, h, scale, count = 28) {
+    const colors = [
+      "#00f5ff",
+      "#ff2a85",
+      "#b537ff",
+      "#ffe600",
+      "#00ff9d"
+    ];
+
+    const cx = rand(w * 0.2, w * 0.8);
+    const cy = rand(h * 0.15, h * 0.65);
+
+    for (let i = 0; i < count; i++) {
+      if (discoSparks.length >= 160) discoSparks.shift();
+      const ang = rand(0, Math.PI * 2);
+      const spd = rand(2.5, 9.5) * scale;
+      const color = colors[Math.floor(Math.random() * colors.length)];
+
+      discoSparks.push({
+        x: cx,
+        y: cy,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        size: rand(2.2, 5.5) * scale,
+        life: rand(24, 52),
+        maxLife: 52,
+        color,
+        streak: Math.random() < 0.65
+      });
+    }
+  }
+
   function drawDisco(active, power, now, w, h, scale, personCanvas) {
-    discoIntensity += ((active ? 1 : 0) - discoIntensity) * 0.15;
+    discoIntensity += ((active ? 1 : 0) - discoIntensity) * 0.16;
 
     const I = discoIntensity;
-    if (I < 0.02) return;
+    if (I < 0.02 && discoSparks.length === 0) return;
+
+    if (active && Math.random() < 0.22 * power) {
+      spawnDiscoBurst(w, h, scale, 12 * power);
+    }
 
     const layer = document.createElement("canvas");
     layer.width = w;
     layer.height = h;
-
     const l = layer.getContext("2d");
 
-    l.fillStyle = "rgba(4,7,18,.24)";
+    // Vignette & atmosfer panggung gelap neon
+    const bgGrad = l.createRadialGradient(
+      w * 0.5,
+      h * 0.45,
+      w * 0.08,
+      w * 0.5,
+      h * 0.5,
+      Math.hypot(w, h) * 0.72
+    );
+    bgGrad.addColorStop(0, "rgba(18, 6, 36, 0.08)");
+    bgGrad.addColorStop(1, "rgba(4, 5, 16, 0.42)");
+    l.fillStyle = bgGrad;
     l.fillRect(0, 0, w, h);
 
     const colors = [
-      "#22f7ff",
-      "#b34dff",
-      "#ff3da8",
-      "#4d7cff",
-      "#ffe45c",
-      "#5dffb5"
+      "#00f5ff",
+      "#ff2a85",
+      "#b537ff",
+      "#ffe600",
+      "#00ff9d",
+      "#4d7cff"
     ];
 
-    for (let i = 0; i < 8; i++) {
-      const color = colors[i % colors.length];
-      const x0 = (i + 0.5) * w / 8;
-      const angle = Math.sin(now * 2.1 + i * 1.17) * 0.85;
-      const x1 = x0 + Math.tan(angle) * h * 0.72;
+    const beatPulse = 0.65 + 0.35 * Math.sin(now * 10);
+
+    // 1. Sorot lampu panggung (volumetric spotlights)
+    const beamCount = power >= 2 ? 7 : 5;
+    for (let i = 0; i < beamCount; i++) {
+      const color = colors[(i + Math.floor(now * 1.5)) % colors.length];
+      const topX = ((i + 0.5) / beamCount) * w;
+      const sweep = Math.sin(now * 2.3 + i * 1.35) * 0.72;
+      const botX = topX + Math.tan(sweep) * h * 1.1;
+
+      const beamGrad = l.createLinearGradient(topX, 0, botX, h);
+      beamGrad.addColorStop(0, color);
+      beamGrad.addColorStop(1, "rgba(0,0,0,0)");
 
       l.save();
-      l.globalAlpha = 0.12 + 0.07 * Math.sin(now * 3 + i);
-      l.fillStyle = color;
-      l.shadowBlur = 30 * scale;
-      l.shadowColor = color;
+      l.globalCompositeOperation = "screen";
+      l.globalAlpha = (0.14 + 0.08 * Math.sin(now * 4 + i)) * beatPulse;
+      l.fillStyle = beamGrad;
 
       l.beginPath();
-      l.moveTo(x0 - 5 * scale, 0);
-      l.lineTo(x0 + 5 * scale, 0);
-      l.lineTo(x1 + 65 * scale, h);
-      l.lineTo(x1 - 65 * scale, h);
+      l.moveTo(topX - 8 * scale, 0);
+      l.lineTo(topX + 8 * scale, 0);
+      l.lineTo(botX + 85 * scale, h);
+      l.lineTo(botX - 85 * scale, h);
       l.closePath();
       l.fill();
-
       l.restore();
     }
 
+    // 2. Cincin shockwave laser di tengah layar
+    for (let rIdx = 0; rIdx < 2; rIdx++) {
+      const prog = (now * 0.95 + rIdx * 0.5) % 1;
+      const radius = (30 + prog * Math.min(w, h) * 0.58);
+      const rColor = colors[(rIdx + Math.floor(now * 2)) % colors.length];
+
+      l.save();
+      l.globalCompositeOperation = "screen";
+      l.globalAlpha = (1 - prog) * 0.45;
+      l.strokeStyle = rColor;
+      l.lineWidth = Math.max(1.5, (4 * (1 - prog)) * scale);
+      l.shadowBlur = 18 * scale;
+      l.shadowColor = rColor;
+      l.beginPath();
+      l.arc(w * 0.5, h * 0.5, radius, 0, Math.PI * 2);
+      l.stroke();
+      l.restore();
+    }
+
+    // 3. Sinar laser tajam + titik pantul (lens flare)
     const emitters = [
-      [0, 0],
-      [0.5, 0],
-      [1, 0],
-      [0, 1],
-      [1, 1]
+      [0.0, 0.0],
+      [0.5, 0.0],
+      [1.0, 0.0],
+      [0.0, 1.0],
+      [1.0, 1.0]
     ];
 
     if (power >= 2) {
       emitters.push(
-        [0.25, 0],
-        [0.75, 0],
-        [0, 0.5],
-        [1, 0.5]
+        [0.25, 0.0],
+        [0.75, 0.0],
+        [0.0, 0.5],
+        [1.0, 0.5]
       );
     }
 
-    const length = 1.8 * Math.hypot(w, h);
+    const rayLen = 1.9 * Math.hypot(w, h);
 
     emitters.forEach(([ex, ey], ei) => {
       const ox = ex * w;
       const oy = ey * h;
-      const base = Math.atan2(h * 0.52 - oy, w * 0.5 - ox);
+      const baseAngle = Math.atan2(h * 0.5 - oy, w * 0.5 - ox);
+      const raysPerEmitter = power >= 2 ? 4 : 3;
 
-      for (let k = 0; k < 4; k++) {
-        const color = colors[(ei + k) % colors.length];
-        const sweep = Math.sin(now * 2.4 + k * 0.83 + ei * 1.21);
-        const a = base + sweep * (0.45 + k * 0.13) + (k - 1.5) * 0.055;
+      for (let k = 0; k < raysPerEmitter; k++) {
+        const color = colors[(ei * 2 + k) % colors.length];
+        const osc = Math.sin(now * 3.1 + ei * 1.4 + k * 0.9);
+        const angle = baseAngle + osc * 0.58 + (k - 1) * 0.08;
+
+        const tx = ox + Math.cos(angle) * rayLen;
+        const ty = oy + Math.sin(angle) * rayLen;
 
         l.save();
+        l.globalCompositeOperation = "screen";
+
+        // Outer neon glow
         l.beginPath();
         l.moveTo(ox, oy);
-
-        l.lineTo(
-          ox + Math.cos(a) * length,
-          oy + Math.sin(a) * length
-        );
-
+        l.lineTo(tx, ty);
         l.strokeStyle = color;
-        l.globalAlpha = 0.48;
-        l.lineWidth = (k === 0 ? 3.2 : 1.35) * scale;
-        l.shadowBlur = (k === 0 ? 24 : 12) * scale;
+        l.globalAlpha = 0.55;
+        l.lineWidth = (k === 0 ? 4.2 : 2.1) * scale;
+        l.shadowBlur = 24 * scale;
         l.shadowColor = color;
         l.stroke();
 
-        l.globalAlpha = 0.9;
-        l.lineWidth = 0.65 * scale;
-        l.shadowBlur = 7 * scale;
+        // White-hot laser core
+        l.beginPath();
+        l.moveTo(ox, oy);
+        l.lineTo(tx, ty);
+        l.strokeStyle = "#ffffff";
+        l.globalAlpha = 0.88;
+        l.lineWidth = Math.max(0.8, 1.1 * scale);
+        l.shadowBlur = 8 * scale;
         l.stroke();
+
+        // Titik flare di area tengah/pantulan
+        const fx = w * 0.5 + Math.cos(angle + Math.PI) * (95 + 65 * Math.cos(now * 2 + k)) * scale;
+        const fy = h * 0.5 + Math.sin(angle + Math.PI) * (75 + 55 * Math.sin(now * 2 + ei)) * scale;
+
+        l.globalAlpha = 0.7 * beatPulse;
+        l.fillStyle = color;
+        l.beginPath();
+        l.arc(fx, fy, (3.2 + 1.5 * Math.sin(now * 8 + k)) * scale, 0, Math.PI * 2);
+        l.fill();
 
         l.restore();
       }
     });
 
-    for (let i = 0; i < 4; i++) {
-      const y = (0.18 + i * 0.2) * h + Math.sin(now * 2 + i) * h * 0.09;
-      const x = (0.5 + Math.sin(now * 1.5 + i * 1.7) * 0.42) * w;
-      const color = colors[(i + 2) % colors.length];
+    // 4. Laser grid / scanning beam menyilang
+    for (let i = 0; i < 3; i++) {
+      const scanY = h * (0.2 + i * 0.3) + Math.sin(now * 3.6 + i * 2) * h * 0.12;
+      const color = colors[(i + 1) % colors.length];
 
       l.save();
-      l.globalAlpha = 0.55;
+      l.globalCompositeOperation = "screen";
+      l.globalAlpha = 0.45 * beatPulse;
       l.strokeStyle = color;
-      l.lineWidth = 1.4 * scale;
-      l.shadowBlur = 18 * scale;
+      l.lineWidth = 1.6 * scale;
+      l.shadowBlur = 16 * scale;
       l.shadowColor = color;
 
       l.beginPath();
-      l.moveTo(x, y);
-      l.lineTo(w - x, h - y);
+      l.moveTo(0, scanY);
+      l.lineTo(w, h - scanY);
       l.stroke();
-
       l.restore();
     }
 
-    for (let i = 0; i < 34; i++) {
-      const x = (
-        (i * 83 + now * 38 * (i % 2 ? 1 : -1)) %
-        (w + 20) + w + 20
-      ) % (w + 20);
+    // 5. Partikel percikan laser (discoSparks)
+    for (let i = discoSparks.length - 1; i >= 0; i--) {
+      const s = discoSparks[i];
+      s.x += s.vx;
+      s.y += s.vy;
+      s.vx *= 0.965;
+      s.vy = s.vy * 0.965 + 0.06 * scale;
+      s.life--;
 
-      const y = (i * 47 + Math.sin(now * 2 + i) * 24) % (h + 1);
+      if (s.life <= 0) {
+        discoSparks.splice(i, 1);
+        continue;
+      }
+
+      const alpha = Math.max(0, s.life / s.maxLife);
+
+      l.save();
+      l.globalCompositeOperation = "screen";
+      l.globalAlpha = alpha;
+      l.strokeStyle = s.color;
+      l.fillStyle = s.color;
+      l.shadowBlur = 12 * scale;
+      l.shadowColor = s.color;
+
+      if (s.streak) {
+        l.lineWidth = Math.max(1.2, s.size * 0.65);
+        l.beginPath();
+        l.moveTo(s.x, s.y);
+        l.lineTo(s.x - s.vx * 2.4, s.y - s.vy * 2.4);
+        l.stroke();
+      } else {
+        l.beginPath();
+        l.arc(s.x, s.y, s.size * alpha, 0, Math.PI * 2);
+        l.fill();
+      }
+      l.restore();
+    }
+
+    // 6. Partikel cahaya melayang latar
+    for (let i = 0; i < 42; i++) {
+      const px = (
+        (i * 79 + now * 55 * (i % 2 ? 1 : -1)) %
+        (w + 30) + w + 30
+      ) % (w + 30);
+
+      const py = (
+        (i * 53 + Math.sin(now * 2.5 + i) * 32) %
+        (h + 20) + h + 20
+      ) % (h + 20);
+
       const color = colors[i % colors.length];
 
       l.save();
-      l.globalAlpha = 0.35 + 0.45 * (0.5 + 0.5 * Math.sin(now * 5 + i));
+      l.globalCompositeOperation = "screen";
+      l.globalAlpha = 0.4 + 0.5 * (0.5 + 0.5 * Math.sin(now * 7 + i));
       l.fillStyle = color;
-      l.shadowBlur = 10 * scale;
+      l.shadowBlur = 12 * scale;
       l.shadowColor = color;
 
       l.beginPath();
-      l.arc(x, y, (1 + (i % 3) * 0.55) * scale, 0, Math.PI * 2);
+      l.arc(px, py, (1.4 + (i % 3) * 0.8) * scale, 0, Math.PI * 2);
       l.fill();
-
       l.restore();
     }
 
+    // Tampilkan orang di atas laser latar agar terasa berada di panggung laser
     if (personCanvas) {
       l.drawImage(personCanvas, 0, 0, w, h);
     }
@@ -782,9 +915,10 @@
     ctx.drawImage(layer, 0, 0);
     ctx.restore();
 
+    // Kilatan warna halus
     ctx.save();
-    ctx.globalAlpha = I * (0.045 + 0.025 * Math.sin(now * 8));
-    ctx.fillStyle = hsv(now * 95);
+    ctx.globalAlpha = I * (0.05 + 0.03 * Math.sin(now * 11));
+    ctx.fillStyle = hsv(now * 120);
     ctx.fillRect(0, 0, w, h);
     ctx.restore();
   }
@@ -1015,6 +1149,27 @@
       }
 
       // ========================================
+      // LATCH MODE METAL / ROCK (TETAP AKTIF)
+      // ========================================
+
+      if (counts.disco > 0 && now >= state.discoLockCooldownUntil) {
+        if (!state.discoLocked) {
+          state.discoLocked = true;
+          state.discoLockCooldownUntil = now + 1.0;
+          state.power.disco = Math.max(state.power.disco, Math.min(2, counts.disco));
+          spawnDiscoBurst(w, h, scale, 36);
+        } else {
+          // Tunjukkan pose metal lagi setelah 1 detik untuk mematikan mode lock
+          state.discoLocked = false;
+          state.discoLockCooldownUntil = now + 1.0;
+        }
+      }
+
+      if (state.discoLocked) {
+        state.power.disco = Math.max(state.power.disco, counts.disco || 1);
+      }
+
+      // ========================================
       // PEMUTARAN MUSIK OTOMATIS
       // ========================================
 
@@ -1041,7 +1196,8 @@
       });
 
       const rainActive = now - state.lastSeen.rain < HOLD_TIME;
-      const discoActive = now - state.lastSeen.disco < HOLD_TIME;
+      const discoActive =
+        state.discoLocked || (now - state.lastSeen.disco < HOLD_TIME);
 
       drawRain(
         rainActive,
@@ -1070,261 +1226,4 @@
           mctx.translate(w, 0);
           mctx.scale(-1, 1);
         }
-        mctx.drawImage(
-          state.lastMask,
-          0,
-          0,
-          w,
-          h
-        );
-
-        personCanvas = document.createElement("canvas");
-        personCanvas.width = w;
-        personCanvas.height = h;
-
-        const pctx = personCanvas.getContext("2d");
-
-        pctx.save();
-        if (isFlipped) {
-          pctx.translate(w, 0);
-          pctx.scale(-1, 1);
-        }
-        pctx.drawImage(
-          video,
-          0,
-          0,
-          w,
-          h
-        );
-        pctx.restore();
-
-        pctx.globalCompositeOperation = "destination-in";
-        pctx.drawImage(maskCanvas, 0, 0, w, h);
-        pctx.globalCompositeOperation = "source-over";
-      }
-
-      drawDisco(
-        discoActive,
-        state.power.disco,
-        now,
-        w,
-        h,
-        scale,
-        personCanvas
-      );
-
-      // ========================================
-      // PARTIKEL HATI
-      // ========================================
-
-      if (
-        state.frame % HEART_SPAWN_EVERY === 0 &&
-        hearts.length < HEART_MAX_PARTICLES
-      ) {
-        heartPts.forEach(p => {
-          spawnHearts(
-            p.x,
-            p.y,
-            p.count,
-            scale,
-            !!p.celebration
-          );
-        });
-      }
-
-      drawHearts(bigPts, scale, now);
-
-      // ========================================
-      // PETUNJUK GESTURE
-      // ========================================
-
-      ctx.save();
-
-      ctx.fillStyle = "rgba(5,9,17,.55)";
-      ctx.fillRect(
-        8,
-        h - 35,
-        Math.min(w - 16, Math.max(280, w - 16)),
-        27
-      );
-
-      ctx.fillStyle = "#fff";
-      ctx.font = `${Math.max(10, 12 * scale)}px DM Sans`;
-
-      ctx.fillText(
-        "Jempol bawah = Hujan + Petir | Love = Partikel hati | Metal = Laser",
-        16,
-        h - 17
-      );
-
-      ctx.restore();
-
-      // ========================================
-      // FPS
-      // ========================================
-
-      state.fpsCount++;
-
-      const t = performance.now();
-
-      if (t - state.lastFps >= 1000) {
-        fpsLabel.textContent = `${state.fpsCount} FPS`;
-        state.fpsCount = 0;
-        state.lastFps = t;
-      }
-
-    } catch (err) {
-      console.error(err);
-      statusText.textContent =
-        "Pemrosesan kamera mengalami kendala.";
-    }
-
-    state.processing = false;
-
-    if (state.running) {
-      raf = requestAnimationFrame(tick);
-    }
-  }
-
-  // ==========================================
-  // MULAI KAMERA
-  // ==========================================
-
-  async function startCamera() {
-    startBtn.disabled = true;
-
-    statusText.textContent = "Memuat model deteksi tangan…";
-
-    try {
-      await initModels();
-
-      state.stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: state.front ? "user" : "environment",
-          width: { ideal: 640 },
-          height: { ideal: 480 }
-        },
-        audio: false
-      });
-
-      video.srcObject = state.stream;
-
-      await video.play();
-
-      state.running = true;
-
-      placeholder.hidden = true;
-
-      statusPill.classList.add("on");
-      statusPill.querySelector("span").textContent = "LIVE";
-
-      statusText.textContent =
-        "Kamera aktif — tunjukkan gerakan tangan";
-
-      stopBtn.disabled = false;
-      flipBtn.disabled = false;
-
-      raf = requestAnimationFrame(tick);
-
-    } catch (err) {
-      console.error(err);
-
-      statusText.textContent =
-        err.name === "NotAllowedError"
-          ? "Izin kamera ditolak. Izinkan akses kamera di browser."
-          : (err.message || "Tidak dapat memulai kamera.");
-
-      startBtn.disabled = false;
-    }
-  }
-
-  // ==========================================
-  // HENTIKAN KAMERA
-  // ==========================================
-
-  function stopCamera() {
-    state.running = false;
-
-    cancelAnimationFrame(raf);
-
-    if (state.stream) {
-      state.stream.getTracks().forEach(t => t.stop());
-    }
-
-    state.stream = null;
-    video.srcObject = null;
-
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    placeholder.hidden = false;
-
-    statusPill.classList.remove("on");
-    statusPill.querySelector("span").textContent = "OFFLINE";
-
-    statusText.textContent = "Kamera dihentikan";
-
-    startBtn.disabled = false;
-    stopBtn.disabled = true;
-    flipBtn.disabled = true;
-
-    if (handsDetector) {
-      handsDetector.close();
-      handsDetector = null;
-    }
-
-    if (segmenter) {
-      segmenter.close();
-      segmenter = null;
-    }
-
-    hearts.length = 0;
-    drops.length = 0;
-
-    state.lastHands = [];
-    state.lastMask = null;
-    state.lastHanded = [];
-
-    state.lastSeen = {
-      rain: 0,
-      heart: 0,
-      disco: 0
-    };
-
-    gestureWasActive = false;
-    rainIntensity = 0;
-    discoIntensity = 0;
-    wasRain = false;
-  }
-
-  // ==========================================
-  // GANTI KAMERA
-  // ==========================================
-
-  flipBtn.addEventListener("click", async () => {
-    const wasRunning = state.running;
-
-    stopCamera();
-
-    state.front = !state.front;
-
-    if (wasRunning) {
-      await startCamera();
-    }
-  });
-
-  // ==========================================
-  // EVENT TOMBOL
-  // ==========================================
-
-  startBtn.addEventListener("click", startCamera);
-  stopBtn.addEventListener("click", stopCamera);
-
-  window.addEventListener("beforeunload", () => {
-    if (state.stream) {
-      state.stream.getTracks().forEach(t => t.stop());
-    }
-
-    backgroundMusic.pause();
-  });
-
-})();
+        m
