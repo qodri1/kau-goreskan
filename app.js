@@ -601,7 +601,7 @@
   }
 
   // ==========================================
-  // EFEK LASER METAL / ROCK
+  // EFEK LAMPU SOROT + LASER METAL / ROCK
   // ==========================================
 
   function hsv(h, s = 1, v = 1) {
@@ -659,6 +659,125 @@
     }
   }
 
+  function drawStageSpotlights(l, w, h, scale, now, power, colors, beatPulse) {
+    const spotCount = power >= 2 ? 6 : 4;
+    const beamLen = Math.hypot(w, h) * 1.18;
+
+    // Bar truss lampu di bagian atas
+    l.save();
+    l.fillStyle = "rgba(10, 12, 24, 0.72)";
+    l.fillRect(0, 0, w, 10 * scale);
+    l.restore();
+
+    for (let i = 0; i < spotCount; i++) {
+      const color = colors[(i + Math.floor(now * 0.8)) % colors.length];
+      const topX = ((i + 0.5) / spotCount) * w;
+      const topY = 8 * scale;
+
+      // Sudut sapuan lampu sorot mengarah ke tengah panggung
+      const aimCenter = Math.atan2(h * 0.62 - topY, w * 0.5 - topX);
+      const sweep = Math.sin(now * 2.1 + i * 1.45) * 0.52;
+      const angle = aimCenter * 0.55 + Math.PI * 0.22 + sweep;
+
+      const spread = (0.16 + (power >= 2 ? 0.03 : 0)) * (0.92 + 0.08 * Math.sin(now * 6 + i));
+      const leftAngle = angle - spread;
+      const rightAngle = angle + spread;
+
+      const lx = topX + Math.cos(leftAngle) * beamLen;
+      const ly = topY + Math.sin(leftAngle) * beamLen;
+      const rx = topX + Math.cos(rightAngle) * beamLen;
+      const ry = topY + Math.sin(rightAngle) * beamLen;
+      const cx = topX + Math.cos(angle) * beamLen;
+      const cy = topY + Math.sin(angle) * beamLen;
+
+      // 1. Kerucut cahaya sorot utama (volumetric beam)
+      const coneGrad = l.createLinearGradient(topX, topY, cx, cy);
+      coneGrad.addColorStop(0, "rgba(255, 255, 255, 0.92)");
+      coneGrad.addColorStop(0.14, color);
+      coneGrad.addColorStop(0.75, color);
+      coneGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+
+      l.save();
+      l.globalCompositeOperation = "screen";
+      l.globalAlpha = (0.24 + 0.1 * Math.sin(now * 4.5 + i)) * beatPulse;
+      l.fillStyle = coneGrad;
+
+      l.beginPath();
+      l.moveTo(topX - 6 * scale, topY);
+      l.lineTo(topX + 6 * scale, topY);
+      l.lineTo(rx, ry);
+      l.lineTo(lx, ly);
+      l.closePath();
+      l.fill();
+
+      // 2. Inti sorotan lebih terang di tengah kerucut cahaya
+      const coreSpread = spread * 0.42;
+      const clx = topX + Math.cos(angle - coreSpread) * beamLen * 0.85;
+      const cly = topY + Math.sin(angle - coreSpread) * beamLen * 0.85;
+      const crx = topX + Math.cos(angle + coreSpread) * beamLen * 0.85;
+      const cry = topY + Math.sin(angle + coreSpread) * beamLen * 0.85;
+
+      l.globalAlpha = 0.18 * beatPulse;
+      l.beginPath();
+      l.moveTo(topX - 3 * scale, topY);
+      l.lineTo(topX + 3 * scale, topY);
+      l.lineTo(crx, cry);
+      l.lineTo(clx, cly);
+      l.closePath();
+      l.fill();
+
+      // 3. Lingkaran cahaya sorot di lantai / area bawah layar
+      const tFloor = (h * 0.9 - topY) / Math.max(0.25, Math.sin(angle));
+      const floorX = topX + Math.cos(angle) * tFloor;
+      const floorY = h * 0.9;
+
+      if (floorX > -80 * scale && floorX < w + 80 * scale) {
+        const spotW = 68 * scale;
+        const spotH = 18 * scale;
+
+        l.save();
+        l.translate(floorX, floorY);
+        const floorGrad = l.createRadialGradient(0, 0, 2, 0, 0, spotW);
+        floorGrad.addColorStop(0, "#ffffff");
+        floorGrad.addColorStop(0.35, color);
+        floorGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+
+        l.scale(1, spotH / spotW);
+        l.globalAlpha = 0.42 * beatPulse;
+        l.fillStyle = floorGrad;
+        l.beginPath();
+        l.arc(0, 0, spotW, 0, Math.PI * 2);
+        l.fill();
+        l.restore();
+      }
+
+      // 4. Unit housing lampu sorot & lensa menyala di atas
+      l.globalCompositeOperation = "source-over";
+      l.globalAlpha = 0.95;
+      l.translate(topX, topY);
+      l.rotate(angle - Math.PI / 2);
+
+      // Badan lampu sorot
+      l.fillStyle = "#161b2e";
+      l.strokeStyle = "rgba(255, 255, 255, 0.35)";
+      l.lineWidth = 1.2 * scale;
+      l.beginPath();
+      l.roundRect(-8 * scale, -4 * scale, 16 * scale, 15 * scale, 3 * scale);
+      l.fill();
+      l.stroke();
+
+      // Lensa lampu sorot bersinar
+      l.shadowBlur = 18 * scale;
+      l.shadowColor = color;
+      l.fillStyle = "#ffffff";
+      l.beginPath();
+      l.ellipse(0, 11 * scale, 7 * scale, 3.2 * scale, 0, 0, Math.PI * 2);
+      l.fill();
+
+      l.restore();
+    }
+  }
+
   function drawDisco(active, power, now, w, h, scale, personCanvas) {
     discoIntensity += ((active ? 1 : 0) - discoIntensity) * 0.16;
 
@@ -682,8 +801,8 @@
       h * 0.5,
       Math.hypot(w, h) * 0.72
     );
-    bgGrad.addColorStop(0, "rgba(18, 6, 36, 0.08)");
-    bgGrad.addColorStop(1, "rgba(4, 5, 16, 0.42)");
+    bgGrad.addColorStop(0, "rgba(18, 6, 36, 0.12)");
+    bgGrad.addColorStop(1, "rgba(4, 5, 16, 0.48)");
     l.fillStyle = bgGrad;
     l.fillRect(0, 0, w, h);
 
@@ -696,34 +815,12 @@
       "#4d7cff"
     ];
 
-    const beatPulse = 0.65 + 0.35 * Math.sin(now * 10);
+    const beatPulse = 0.68 + 0.32 * Math.sin(now * 10);
 
-    const beamCount = power >= 2 ? 7 : 5;
-    for (let i = 0; i < beamCount; i++) {
-      const color = colors[(i + Math.floor(now * 1.5)) % colors.length];
-      const topX = ((i + 0.5) / beamCount) * w;
-      const sweep = Math.sin(now * 2.3 + i * 1.35) * 0.72;
-      const botX = topX + Math.tan(sweep) * h * 1.1;
+    // 1. Lampu sorot panggung (Stage Spotlights)
+    drawStageSpotlights(l, w, h, scale, now, power, colors, beatPulse);
 
-      const beamGrad = l.createLinearGradient(topX, 0, botX, h);
-      beamGrad.addColorStop(0, color);
-      beamGrad.addColorStop(1, "rgba(0,0,0,0)");
-
-      l.save();
-      l.globalCompositeOperation = "screen";
-      l.globalAlpha = (0.14 + 0.08 * Math.sin(now * 4 + i)) * beatPulse;
-      l.fillStyle = beamGrad;
-
-      l.beginPath();
-      l.moveTo(topX - 8 * scale, 0);
-      l.lineTo(topX + 8 * scale, 0);
-      l.lineTo(botX + 85 * scale, h);
-      l.lineTo(botX - 85 * scale, h);
-      l.closePath();
-      l.fill();
-      l.restore();
-    }
-
+    // 2. Cincin shockwave laser di tengah layar
     for (let rIdx = 0; rIdx < 2; rIdx++) {
       const prog = (now * 0.95 + rIdx * 0.5) % 1;
       const radius = (30 + prog * Math.min(w, h) * 0.58);
@@ -742,6 +839,7 @@
       l.restore();
     }
 
+    // 3. Sinar laser tajam + titik pantul (lens flare)
     const emitters = [
       [0.0, 0.0],
       [0.5, 0.0],
@@ -810,6 +908,7 @@
       }
     });
 
+    // 4. Laser scanning menyilang
     for (let i = 0; i < 3; i++) {
       const scanY = h * (0.2 + i * 0.3) + Math.sin(now * 3.6 + i * 2) * h * 0.12;
       const color = colors[(i + 1) % colors.length];
@@ -829,6 +928,7 @@
       l.restore();
     }
 
+    // 5. Partikel percikan laser (discoSparks)
     for (let i = discoSparks.length - 1; i >= 0; i--) {
       const s = discoSparks[i];
       s.x += s.vx;
@@ -866,6 +966,7 @@
       l.restore();
     }
 
+    // 6. Partikel cahaya melayang latar
     for (let i = 0; i < 42; i++) {
       const px = (
         (i * 79 + now * 55 * (i % 2 ? 1 : -1)) %
@@ -892,8 +993,27 @@
       l.restore();
     }
 
+    // Tampilkan subjek orang di depan sorotan latar, lalu beri rim-light sorot lembut di atasnya
     if (personCanvas) {
       l.drawImage(personCanvas, 0, 0, w, h);
+
+      // Efek cahaya sorot lembut yang mengenai tubuh di panggung
+      l.save();
+      l.globalCompositeOperation = "screen";
+      l.globalAlpha = 0.14 * beatPulse;
+      const rimGrad = l.createRadialGradient(
+        w * 0.5,
+        h * 0.35,
+        20 * scale,
+        w * 0.5,
+        h * 0.55,
+        w * 0.55
+      );
+      rimGrad.addColorStop(0, colors[Math.floor(now * 2) % colors.length]);
+      rimGrad.addColorStop(1, "rgba(0,0,0,0)");
+      l.fillStyle = rimGrad;
+      l.fillRect(0, 0, w, h);
+      l.restore();
     }
 
     ctx.save();
@@ -1298,7 +1418,7 @@
       ctx.fillStyle = "#fff";
       ctx.font = `${Math.max(10, 12 * scale)}px DM Sans`;
       ctx.fillText(
-        "Jempol bawah = Hujan + Petir | Love = Partikel hati | Metal = Laser (Tetap)",
+        "Jempol bawah = Hujan + Petir | Love = Partikel hati | Metal = Sorot & Laser",
         16,
         h - 17
       );
@@ -1308,9 +1428,9 @@
         ctx.font = `700 ${Math.max(11, 13 * scale)}px DM Sans`;
         ctx.textAlign = "right";
         ctx.fillText(
-          "METAL LASER: AKTIF",
+          "METAL SOROT & LASER: AKTIF",
           w - 16,
-          28 * scale
+          32 * scale
         );
       }
       ctx.restore();
