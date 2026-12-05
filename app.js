@@ -1147,7 +1147,7 @@
     l.restore();
   }
 
-  // Sinar tebal menyilang dari sudut bawah, di DEPAN orang
+  // Sinar tebal menyilang dari sudut bawah, di BELAKANG orang
   function drawLaserCross(l, w, h, scale, now, power) {
     const { index, hit } = laserBeat(now);
     const beams = power >= 2 ? 2 : 1;
@@ -1238,8 +1238,9 @@
       l.restore();
     }
 
-    // 3. Kipas laser (belakang)
+    // 3. Semua laser digambar sebelum orang, jadi berada di belakang
     drawLaserFan(l, w, h, scale, now, power);
+    drawLaserCross(l, w, h, scale, now, power);
 
     // 4. Partikel percikan laser (discoSparks)
     for (let i = discoSparks.length - 1; i >= 0; i--) {
@@ -1328,8 +1329,6 @@
       l.fillRect(0, 0, w, h);
       l.restore();
     }
-
-    drawLaserCross(l, w, h, scale, now, power);
 
     ctx.save();
     ctx.globalAlpha = I;
