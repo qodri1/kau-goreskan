@@ -1504,6 +1504,7 @@
       state.running = true;
       state.processing = false;
       placeholder.hidden = true;
+placeholder.style.display = "none";
 
       statusPill.classList.add("on");
       statusPill.querySelector("span").textContent = "LIVE";
@@ -1560,7 +1561,7 @@
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
     placeholder.hidden = false;
-
+placeholder.style.display = "flex";
     statusPill.classList.remove("on");
     statusPill.querySelector("span").textContent = "OFFLINE";
     statusText.textContent = "Kamera dihentikan";
