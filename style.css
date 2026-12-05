@@ -258,6 +258,7 @@ body {
 
 .stage {
   position: relative;
+  width: 100%;
   background: #080c15;
   border-radius: 13px;
   overflow: hidden;
@@ -639,7 +640,7 @@ body.opencv-theme .camera-card.mode-opencv .camera-sub {
   font-family: Consolas, monospace;
 }
 
-/* Bingkai jendela kamera */
+/* Bingkai jendela kamera mengikuti grid penuh */
 
 body.opencv-theme .camera-card.mode-opencv .stage {
   position: relative;
@@ -808,12 +809,6 @@ body.opencv-theme footer {
     font-size: 8px;
     letter-spacing: 1px;
   }
-
-  body.opencv-theme .camera-card.mode-opencv .stage {
-    aspect-ratio: auto;
-    height: calc(75vw + 29px);
-    max-height: 420px;
-  }
 }
 
 @media (max-width: 460px) {
@@ -846,6 +841,3 @@ body.opencv-theme footer {
     margin: -12px -12px 15px;
   }
 }
-```[cite: 4]
-
-Jika di HP tampilan masih tampak memanjang/sempit ke samping karena kamera HP mengirim frame vertikal (`videoHeight > videoWidth`), beri tahu apakah HP kamu memakai orientasi portrait atau landscape supaya rasio bingkai di layar HP bisa disesuaikan pas.
