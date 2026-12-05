@@ -25,6 +25,7 @@ body {
   color: var(--text);
   font-family: "DM Sans", sans-serif;
   min-height: 100vh;
+  transition: background .25s, color .25s;
 }
 
 .shell {
@@ -124,6 +125,7 @@ body {
 
 .camera-card {
   padding: 19px;
+  min-width: 0;
 }
 
 .camera-head {
@@ -173,7 +175,60 @@ body {
   box-shadow: 0 0 9px #75e5c5;
 }
 
-/* Area kamera */
+/* Pilihan mode kamera */
+
+.mode-container {
+  margin-bottom: 14px;
+}
+
+.mode-caption {
+  display: block;
+  color: #8794aa;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.3px;
+  margin-bottom: 8px;
+}
+
+.mode-switch {
+  display: flex;
+  gap: 7px;
+  padding: 5px;
+  background: #0b1120;
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 10px;
+}
+
+.mode-btn {
+  flex: 1;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  padding: 10px 12px;
+  background: transparent;
+  color: #8d9ab0;
+  font: 600 11px "DM Sans";
+  cursor: pointer;
+  transition: .2s;
+}
+
+.mode-btn:hover {
+  color: #fff;
+  background: rgba(255,255,255,.04);
+}
+
+.mode-btn.active {
+  background: #263249;
+  color: #c4b8ff;
+  border-color: rgba(169,154,255,.25);
+  box-shadow: 0 3px 12px rgba(0,0,0,.15);
+}
+
+.mode-btn span {
+  margin-right: 5px;
+}
+
+/* Area kamera normal */
+
 .stage {
   position: relative;
   background: #080c15;
@@ -188,14 +243,12 @@ body {
   rotate: none !important;
 }
 
-/* Video sumber disembunyikan */
 #inputVideo {
   display: none !important;
   transform: none !important;
   -webkit-transform: none !important;
 }
 
-/* Canvas kamera tidak menggunakan mirror */
 #outputCanvas {
   width: 100%;
   height: 100%;
@@ -208,7 +261,6 @@ body {
   direction: ltr;
 }
 
-/* Placeholder kamera */
 .stage-placeholder {
   position: absolute;
   inset: 0;
@@ -219,6 +271,7 @@ body {
   gap: 9px;
   color: #9aa7bb;
   text-align: center;
+  z-index: 2;
 }
 
 .stage-placeholder strong {
@@ -239,6 +292,7 @@ body {
   position: absolute;
   bottom: 12px;
   left: 14px;
+  z-index: 3;
   font-size: 8px;
   letter-spacing: 1.4px;
   color: #e5e9f3;
@@ -250,6 +304,8 @@ body {
 .stage-label span {
   color: #a99aff;
 }
+
+/* Tombol kamera */
 
 .camera-actions {
   display: flex;
@@ -317,6 +373,7 @@ body {
 }
 
 /* Panel gesture */
+
 .side-panel {
   padding: 22px;
 }
@@ -424,7 +481,283 @@ footer {
   padding: 24px 2px 0;
 }
 
+/* =========================================
+   MODE OPENCV - TEMA TERANG
+========================================= */
+
+body.opencv-theme {
+  --bg: #f1f3f5;
+  --panel: #ffffff;
+  --panel2: #f8fafc;
+  --line: #d9dee5;
+  --muted: #64748b;
+  --text: #20252d;
+
+  background: #f1f3f5 !important;
+  color: #20252d !important;
+}
+
+/* Header website */
+
+body.opencv-theme .topbar {
+  border-color: #d9dee5;
+}
+
+body.opencv-theme .brand {
+  color: #20252d;
+}
+
+body.opencv-theme .brand span:last-child {
+  color: #526b9b;
+}
+
+body.opencv-theme .top-note {
+  color: #64748b;
+}
+
+body.opencv-theme .intro h1 {
+  color: #20252d;
+}
+
+body.opencv-theme .intro h1 span,
+body.opencv-theme .eyebrow {
+  color: #526b9b;
+}
+
+body.opencv-theme .intro p {
+  color: #64748b;
+}
+
+/* Kartu kamera dan panel */
+
+body.opencv-theme .camera-card,
+body.opencv-theme .side-panel {
+  background: #ffffff;
+  border: 1px solid #d9dee5;
+  border-radius: 10px;
+  box-shadow: 0 3px 12px rgba(15,23,42,.07);
+}
+
+body.opencv-theme .camera-title,
+body.opencv-theme .panel-heading h2,
+body.opencv-theme .gesture-item h3 {
+  color: #20252d;
+}
+
+body.opencv-theme .camera-sub,
+body.opencv-theme .panel-heading p,
+body.opencv-theme .gesture-item p {
+  color: #64748b;
+}
+
+body.opencv-theme .status-pill {
+  color: #64748b;
+  border-color: #d9dee5;
+}
+
+/* Pemilih mode */
+
+body.opencv-theme .mode-caption {
+  color: #64748b;
+}
+
+body.opencv-theme .mode-switch {
+  background: #edf0f4;
+  border-color: #d9dee5;
+}
+
+body.opencv-theme .mode-btn {
+  color: #64748b;
+}
+
+body.opencv-theme .mode-btn:hover {
+  background: #e2e8f0;
+  color: #20252d;
+}
+
+body.opencv-theme .mode-btn.active {
+  background: #2563eb;
+  color: #ffffff;
+  border-color: #2563eb;
+}
+
+/* =========================================
+   PREVIEW SEPERTI JENDELA CV2.IMSHOW
+========================================= */
+
+body.opencv-theme .camera-card.mode-opencv {
+  background: #ffffff;
+  border: 1px solid #cbd0d7;
+  border-radius: 8px;
+  box-shadow: 0 5px 18px rgba(15,23,42,.12);
+}
+
+/* Header kartu */
+
+body.opencv-theme .camera-card.mode-opencv .camera-head {
+  background: #f8fafc;
+  padding: 12px;
+  margin: -19px -19px 15px;
+  border-bottom: 1px solid #d9dee5;
+}
+
+body.opencv-theme .camera-card.mode-opencv .camera-title {
+  color: #20252d;
+  font-family: Consolas, monospace;
+  font-size: 13px;
+}
+
+body.opencv-theme .camera-card.mode-opencv .camera-sub {
+  color: #64748b;
+  font-family: Consolas, monospace;
+}
+
+/* Bingkai jendela kamera */
+
+body.opencv-theme .camera-card.mode-opencv .stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: #000000;
+  border: 1px solid #aeb5bf;
+  border-radius: 5px;
+  overflow: hidden;
+  display: block;
+  box-shadow: 0 5px 16px rgba(0,0,0,.16);
+}
+
+/* Title bar seperti jendela Windows */
+
+body.opencv-theme .camera-card.mode-opencv .stage::before {
+  content: "●  ●  ●     MediaPipe Hands";
+  position: absolute;
+  z-index: 10;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 29px;
+  display: flex;
+  align-items: center;
+  padding-left: 10px;
+  background: #f3f3f3;
+  color: #333333;
+  border-bottom: 1px solid #d1d1d1;
+  font: 11px "Segoe UI", Arial, sans-serif;
+  letter-spacing: .1px;
+}
+
+/* Video hasil deteksi tangan */
+
+body.opencv-theme .camera-card.mode-opencv #outputCanvas {
+  position: absolute;
+  z-index: 1;
+  top: 29px;
+  left: 0;
+  width: 100%;
+  height: calc(100% - 29px);
+  padding: 0;
+  display: block;
+  object-fit: fill;
+  background: #000000;
+}
+
+/* Placeholder saat kamera belum aktif */
+
+body.opencv-theme .camera-card.mode-opencv .stage-placeholder {
+  top: 29px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: #000000;
+  color: #ffffff;
+  padding: 10px;
+}
+
+body.opencv-theme .camera-card.mode-opencv .stage-placeholder strong {
+  color: #eeeeee;
+  font-family: Consolas, monospace;
+}
+
+body.opencv-theme .camera-card.mode-opencv .stage-placeholder span {
+  color: #aaaaaa;
+  font-family: Consolas, monospace;
+}
+
+body.opencv-theme .camera-card.mode-opencv .camera-icon {
+  color: #aaaaaa;
+}
+
+/* Sembunyikan label preview lama */
+
+body.opencv-theme .camera-card.mode-opencv .stage-label {
+  display: none;
+}
+
+/* Tombol kamera */
+
+body.opencv-theme .camera-card.mode-opencv .camera-actions {
+  border-top: 1px solid #e0e0e0;
+  padding-top: 13px;
+}
+
+body.opencv-theme .camera-card.mode-opencv .btn {
+  border-radius: 4px;
+  font-family: Consolas, monospace;
+}
+
+body.opencv-theme .camera-card.mode-opencv .btn-primary {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+body.opencv-theme .camera-card.mode-opencv .btn-secondary {
+  background: #e5e7eb;
+  color: #20252d;
+}
+
+body.opencv-theme .camera-card.mode-opencv .btn-ghost {
+  background: #ffffff;
+  color: #20252d;
+  border: 1px solid #cbd0d7;
+}
+
+body.opencv-theme .camera-card.mode-opencv .camera-foot {
+  color: #64748b;
+  font-family: Consolas, monospace;
+}
+
+/* Panel gesture pada tema terang */
+
+body.opencv-theme .gesture-item {
+  border-color: #e2e8f0;
+}
+
+body.opencv-theme .gesture-symbol {
+  background: #edf0f5;
+}
+
+body.opencv-theme .gesture-tag {
+  color: #526b9b;
+  background: #edf2fa;
+}
+
+body.opencv-theme .tip-box {
+  background: #f1f5f9;
+  border-color: #dbe3ee;
+}
+
+body.opencv-theme .tip-box span,
+body.opencv-theme .tip-box b,
+body.opencv-theme .tip-box p {
+  color: #475569;
+}
+
+body.opencv-theme footer {
+  color: #64748b;
+}
+
 /* Tablet dan HP */
+
 @media (max-width: 850px) {
   .shell {
     padding: 20px 16px;
@@ -468,255 +801,13 @@ footer {
   .intro h1 {
     letter-spacing: -1.8px;
   }
-}
 
-
-/* =====================================
-   CAMERA DISPLAY MODE SWITCHER
-===================================== */
-
-.mode-container {
-  margin-bottom: 14px;
-}
-
-.mode-caption {
-  display: block;
-  color: #8794aa;
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 1.3px;
-  margin-bottom: 8px;
-}
-
-.mode-switch {
-  display: flex;
-  gap: 7px;
-  padding: 5px;
-  background: #0b1120;
-  border: 1px solid rgba(255,255,255,.08);
-  border-radius: 10px;
-}
-
-.mode-btn {
-  flex: 1;
-  border: 1px solid transparent;
-  border-radius: 7px;
-  padding: 10px 12px;
-  background: transparent;
-  color: #8d9ab0;
-  font: 600 11px "DM Sans";
-  cursor: pointer;
-  transition: .2s;
-}
-
-.mode-btn:hover {
-  color: #fff;
-  background: rgba(255,255,255,.04);
-}
-
-.mode-btn.active {
-  background: #263249;
-  color: #c4b8ff;
-  border-color: rgba(169,154,255,.25);
-  box-shadow: 0 3px 12px rgba(0,0,0,.15);
-}
-
-.mode-btn span {
-  margin-right: 5px;
-}
-
-/* =====================================
-   PYTHON OPENCV STYLE
-===================================== */
-
-.camera-card.mode-opencv {
-  background: #111111;
-  border-color: #343434;
-  border-radius: 8px;
-  box-shadow: 0 15px 40px rgba(0,0,0,.4);
-}
-
-.camera-card.mode-opencv .camera-head {
-  background: #1e1e1e;
-  padding: 12px;
-  margin: -19px -19px 15px;
-  border-bottom: 1px solid #383838;
-}
-
-.camera-card.mode-opencv .camera-title {
-  font-family: Consolas, monospace;
-  font-size: 13px;
-  color: #eeeeee;
-}
-
-.camera-card.mode-opencv .camera-sub {
-  font-family: Consolas, monospace;
-  color: #a0a0a0;
-}
-
-.camera-card.mode-opencv .stage {
-  background: #000;
-  border: 1px solid #444;
-  border-radius: 2px;
-  aspect-ratio: 4 / 3;
-}
-
-.camera-card.mode-opencv .stage::before {
-  content: "●  ●  ●     Python OpenCV — Camera Output";
-  position: absolute;
-  z-index: 5;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 27px;
-  display: flex;
-  align-items: center;
-  padding-left: 11px;
-  background: #252526;
-  color: #cccccc;
-  font: 11px Consolas, monospace;
-  border-bottom: 1px solid #444;
-}
-
-.camera-card.mode-opencv #outputCanvas {
-  padding-top: 27px;
-  object-fit: contain;
-}
-
-.camera-card.mode-opencv .stage-label {
-  display: none;
-}
-
-.camera-card.mode-opencv .stage-placeholder {
-  padding-top: 27px;
-  background: #000;
-}
-
-.camera-card.mode-opencv .stage-placeholder strong {
-  font-family: Consolas, monospace;
-  color: #ddd;
-}
-
-.camera-card.mode-opencv .stage-placeholder span {
-  font-family: Consolas, monospace;
-  color: #999;
-}
-
-.camera-card.mode-opencv .camera-actions {
-  border-top: 1px solid #333;
-  padding-top: 13px;
-}
-
-.camera-card.mode-opencv .btn {
-  border-radius: 3px;
-  font-family: Consolas, monospace;
-}
-
-.camera-card.mode-opencv .camera-foot {
-  font-family: Consolas, monospace;
-  color: #999;
-}
-
-/* Tampilan HP */
-@media (max-width: 460px) {
   .mode-btn {
     font-size: 10px;
     padding: 9px 5px;
   }
 
-  .camera-card.mode-opencv .camera-head {
+  body.opencv-theme .camera-card.mode-opencv .camera-head {
     margin: -12px -12px 15px;
   }
 }
-
-/* ================================
-   OPENCV LIGHT THEME
-================================ */
-
-body.opencv-theme {
-  --bg: #f3f4f6;
-  --panel: #ffffff;
-  --panel2: #e9edf2;
-  --line: rgba(15, 23, 42, 0.15);
-  --muted: #64748b;
-  --text: #1e293b;
-  --purple: #64748b;
-  --cyan: #0891b2;
-
-  background: #e9edf2 !important;
-  color: #1e293b !important;
-}
-
-/* Panel dan kartu */
-body.opencv-theme .camera-card,
-body.opencv-theme .panel,
-body.opencv-theme .card,
-body.opencv-theme .gesture-card,
-body.opencv-theme .guide-card {
-  background: #ffffff !important;
-  border-color: #d1d5db !important;
-  color: #1e293b !important;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
-}
-
-/* Area kamera seperti jendela OpenCV */
-body.opencv-theme .camera-card {
-  background: #ffffff !important;
-  border: 1px solid #cbd5e1 !important;
-  border-radius: 6px !important;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
-}
-
-/* Area preview */
-body.opencv-theme .stage,
-body.opencv-theme .camera-stage {
-  background: #000000 !important;
-  border-color: #cbd5e1 !important;
-}
-
-/* Teks */
-body.opencv-theme h1,
-body.opencv-theme h2,
-body.opencv-theme h3,
-body.opencv-theme p,
-body.opencv-theme span,
-body.opencv-theme label {
-  color: #1e293b;
-}
-
-/* Label preview */
-body.opencv-theme .stage-label {
-  background: #f1f5f9 !important;
-  color: #334155 !important;
-}
-
-/* Tombol */
-body.opencv-theme button {
-  background: #e2e8f0;
-  color: #1e293b;
-  border-color: #cbd5e1;
-}
-
-body.opencv-theme button:hover {
-  background: #cbd5e1;
-}
-
-/* Tombol mode aktif */
-body.opencv-theme .mode-btn.active {
-  background: #2563eb !important;
-  color: #ffffff !important;
-  border-color: #2563eb !important;
-}
-
-/* Placeholder kamera */
-body.opencv-theme .stage-placeholder {
-  background: #000000;
-  color: #ffffff;
-}
-
-/* Status */
-body.opencv-theme .status-pill {
-  background: #e2e8f0 !important;
-  color: #334155 !important;
-}
-
