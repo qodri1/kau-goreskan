@@ -47,6 +47,7 @@
   const PIPS = [2, 6, 10, 14, 18];
 
   const HOLD_TIME = 0.10;
+  const METAL_RELEASE_TIME = 0.35;
   const HEART_SPAWN_EVERY = 4;
   const HEART_MAX_PARTICLES = 35;
 
@@ -79,6 +80,8 @@
     },
     discoLocked: false,
     discoLockCooldownUntil: 0,
+    metalHeld: false,
+    metalLastSeen: 0,
     frame: 0,
     lastFps: performance.now(),
     fpsCount: 0,
@@ -778,6 +781,89 @@
     }
   }
 
+  // Satu tangan: 2 sinar per sudut. Dua tangan: 3 sinar per sudut.
+  function drawLaserBeams(l, w, h, scale, now, power, beatPulse) {
+    const beams = power >= 2 ? 3 : 2;
+    const length = Math.hypot(w, h) * 1.1;
+
+    [
+      { x: 0, dir: 1, color: "#00f5ff" },
+      { x: w, dir: -1, color: "#ff2a85" }
+    ].forEach((side, si) => {
+      const ox = side.x;
+      const oy = 14 * scale;
+
+      l.save();
+      l.globalCompositeOperation = "screen";
+
+      for (let k = 0; k < beams; k++) {
+        const color = k === 1 ? "#b537ff" : side.color;
+        const sweep = Math.sin(now * 1.6 + si * 0.8) * 0.2;
+        const base = 0.35 + k * (0.8 / beams) + sweep;
+        const angle = side.dir === 1 ? base : Math.PI - base;
+        const dx = Math.cos(angle);
+        const dy = Math.sin(angle);
+        const tx = ox + dx * length;
+        const ty = oy + dy * length;
+
+        // Tiga lapis: pendar lebar, sinar warna, inti putih
+        [
+          [30, 0.2, color],
+          [11, 0.6, color],
+          [3, 0.95, "#ffffff"]
+        ].forEach(([width, alpha, tone]) => {
+          const half = (width * scale) / 2;
+          const grad = l.createLinearGradient(ox, oy, tx, ty);
+          grad.addColorStop(0, tone);
+          grad.addColorStop(0.65, tone);
+          grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+
+          l.globalAlpha = alpha * (0.8 + 0.2 * beatPulse);
+          l.fillStyle = grad;
+          l.beginPath();
+          l.moveTo(ox, oy);
+          l.lineTo(tx - dy * half, ty + dx * half);
+          l.lineTo(tx + dy * half, ty - dx * half);
+          l.closePath();
+          l.fill();
+        });
+
+        // Denyut energi yang meluncur di sepanjang sinar
+        const travel = ((now * 0.8 + k * 0.33 + si * 0.5) % 1) * length * 0.8;
+
+        l.globalAlpha = 0.9;
+        l.strokeStyle = "#ffffff";
+        l.lineCap = "round";
+        l.lineWidth = 4 * scale;
+        l.shadowColor = color;
+        l.shadowBlur = 16 * scale;
+        l.beginPath();
+        l.moveTo(ox + dx * travel, oy + dy * travel);
+        l.lineTo(
+          ox + dx * (travel + 34 * scale),
+          oy + dy * (travel + 34 * scale)
+        );
+        l.stroke();
+        l.shadowBlur = 0;
+      }
+
+      // Sumber laser yang bersinar
+      const flareR = 46 * scale * (0.85 + 0.15 * beatPulse);
+      const flare = l.createRadialGradient(ox, oy, 0, ox, oy, flareR);
+      flare.addColorStop(0, "#ffffff");
+      flare.addColorStop(0.3, side.color);
+      flare.addColorStop(1, "rgba(0, 0, 0, 0)");
+
+      l.globalAlpha = 0.9;
+      l.fillStyle = flare;
+      l.beginPath();
+      l.arc(ox, oy, flareR, 0, Math.PI * 2);
+      l.fill();
+
+      l.restore();
+    });
+  }
+
   function drawDisco(active, power, now, w, h, scale, personCanvas) {
     discoIntensity += ((active ? 1 : 0) - discoIntensity) * 0.16;
 
@@ -839,96 +925,10 @@
       l.restore();
     }
 
-    // 3. Sinar laser tajam + titik pantul (lens flare)
-    const emitters = [
-      [0.0, 0.0],
-      [0.5, 0.0],
-      [1.0, 0.0],
-      [0.0, 1.0],
-      [1.0, 1.0]
-    ];
+    // 3. Laser neon dari dua sudut atas
+    drawLaserBeams(l, w, h, scale, now, power, beatPulse);
 
-    if (power >= 2) {
-      emitters.push(
-        [0.25, 0.0],
-        [0.75, 0.0],
-        [0.0, 0.5],
-        [1.0, 0.5]
-      );
-    }
-
-    const rayLen = 1.9 * Math.hypot(w, h);
-
-    emitters.forEach(([ex, ey], ei) => {
-      const ox = ex * w;
-      const oy = ey * h;
-      const baseAngle = Math.atan2(h * 0.5 - oy, w * 0.5 - ox);
-      const raysPerEmitter = power >= 2 ? 4 : 3;
-
-      for (let k = 0; k < raysPerEmitter; k++) {
-        const color = colors[(ei * 2 + k) % colors.length];
-        const osc = Math.sin(now * 3.1 + ei * 1.4 + k * 0.9);
-        const angle = baseAngle + osc * 0.58 + (k - 1) * 0.08;
-
-        const tx = ox + Math.cos(angle) * rayLen;
-        const ty = oy + Math.sin(angle) * rayLen;
-
-        l.save();
-        l.globalCompositeOperation = "screen";
-
-        l.beginPath();
-        l.moveTo(ox, oy);
-        l.lineTo(tx, ty);
-        l.strokeStyle = color;
-        l.globalAlpha = 0.55;
-        l.lineWidth = (k === 0 ? 4.2 : 2.1) * scale;
-        l.shadowBlur = 24 * scale;
-        l.shadowColor = color;
-        l.stroke();
-
-        l.beginPath();
-        l.moveTo(ox, oy);
-        l.lineTo(tx, ty);
-        l.strokeStyle = "#ffffff";
-        l.globalAlpha = 0.88;
-        l.lineWidth = Math.max(0.8, 1.1 * scale);
-        l.shadowBlur = 8 * scale;
-        l.stroke();
-
-        const fx = w * 0.5 + Math.cos(angle + Math.PI) * (95 + 65 * Math.cos(now * 2 + k)) * scale;
-        const fy = h * 0.5 + Math.sin(angle + Math.PI) * (75 + 55 * Math.sin(now * 2 + ei)) * scale;
-
-        l.globalAlpha = 0.7 * beatPulse;
-        l.fillStyle = color;
-        l.beginPath();
-        l.arc(fx, fy, (3.2 + 1.5 * Math.sin(now * 8 + k)) * scale, 0, Math.PI * 2);
-        l.fill();
-
-        l.restore();
-      }
-    });
-
-    // 4. Laser scanning menyilang
-    for (let i = 0; i < 3; i++) {
-      const scanY = h * (0.2 + i * 0.3) + Math.sin(now * 3.6 + i * 2) * h * 0.12;
-      const color = colors[(i + 1) % colors.length];
-
-      l.save();
-      l.globalCompositeOperation = "screen";
-      l.globalAlpha = 0.45 * beatPulse;
-      l.strokeStyle = color;
-      l.lineWidth = 1.6 * scale;
-      l.shadowBlur = 16 * scale;
-      l.shadowColor = color;
-
-      l.beginPath();
-      l.moveTo(0, scanY);
-      l.lineTo(w, h - scanY);
-      l.stroke();
-      l.restore();
-    }
-
-    // 5. Partikel percikan laser (discoSparks)
+    // 4. Partikel percikan laser (discoSparks)
     for (let i = discoSparks.length - 1; i >= 0; i--) {
       const s = discoSparks[i];
       s.x += s.vx;
@@ -966,7 +966,7 @@
       l.restore();
     }
 
-    // 6. Partikel cahaya melayang latar
+    // 5. Partikel cahaya melayang latar
     for (let i = 0; i < 42; i++) {
       const px = (
         (i * 79 + now * 55 * (i % 2 ? 1 : -1)) %
@@ -1025,162 +1025,6 @@
     ctx.globalAlpha = I * (0.05 + 0.03 * Math.sin(now * 11));
     ctx.fillStyle = hsv(now * 120);
     ctx.fillRect(0, 0, w, h);
-    ctx.restore();
-  }
-
-  // ==========================================
-  // EFEK AURA METAL / ROCK (DI BELAKANG TANGAN)
-  // ==========================================
-
-  const AURA_HOLD = 0.15;
-  const auraCanvas = document.createElement("canvas");
-  const auraCtx = auraCanvas.getContext("2d");
-
-  let auraHands = [];
-  let auraSeen = 0;
-  let auraIntensity = 0;
-
-  function resetMetalAura() {
-    auraHands = [];
-    auraSeen = 0;
-    auraIntensity = 0;
-  }
-
-  // metalHands: hanya tangan yang saat ini membentuk Metal Sign
-  function updateMetalAura(metalHands, otherGesture, now) {
-    if (metalHands.length) {
-      auraHands = metalHands;
-      auraSeen = now;
-      auraIntensity += (1 - auraIntensity) * 0.3;
-    } else if (otherGesture || now - auraSeen > AURA_HOLD) {
-      resetMetalAura();
-    }
-  }
-
-  function palmGeometry(lm, w, h) {
-    const pts = lm.map(p => ({ x: p.x * w, y: p.y * h }));
-    const ids = [0, 5, 9, 13, 17];
-
-    return {
-      pts,
-      x: ids.reduce((sum, i) => sum + pts[i].x, 0) / ids.length,
-      y: ids.reduce((sum, i) => sum + pts[i].y, 0) / ids.length,
-      size: Math.max(dist(pts[0], pts[9]), dist(pts[5], pts[17]) * 1.3, 20)
-    };
-  }
-
-  // Melubangi aura mengikuti bentuk tangan, sehingga aura tampak di belakangnya
-  function cutOutHand(l, lm, w, h) {
-    const { pts, size } = palmGeometry(lm, w, h);
-
-    const trace = (ids, close = false) => {
-      l.beginPath();
-      ids.forEach((id, i) =>
-        i ? l.lineTo(pts[id].x, pts[id].y) : l.moveTo(pts[id].x, pts[id].y)
-      );
-      if (close) l.closePath();
-    };
-
-    const fingers = [
-      [1, 2, 3, 4],
-      [5, 6, 7, 8],
-      [9, 10, 11, 12],
-      [13, 14, 15, 16],
-      [17, 18, 19, 20]
-    ];
-
-    l.save();
-    l.globalCompositeOperation = "destination-out";
-    l.lineCap = "round";
-    l.lineJoin = "round";
-    l.fillStyle = "#000";
-    l.strokeStyle = "#000";
-
-    // Dua lapis: tepi luar lembut, lalu bagian dalam penuh
-    [[0.14, 0.45], [0, 1]].forEach(([extra, alpha]) => {
-      l.globalAlpha = alpha;
-
-      trace([0, 1, 2, 5, 9, 13, 17], true);
-      l.lineWidth = size * (0.34 + extra);
-      l.stroke();
-      l.fill();
-
-      fingers.forEach((ids, i) => {
-        trace(ids);
-        l.lineWidth = size * ((i === 0 ? 0.34 : 0.26) + extra);
-        l.stroke();
-      });
-
-      // Pergelangan tangan
-      l.beginPath();
-      l.moveTo(pts[0].x, pts[0].y);
-      l.lineTo(
-        pts[0].x + (pts[0].x - pts[9].x) * 0.7,
-        pts[0].y + (pts[0].y - pts[9].y) * 0.7
-      );
-      l.lineWidth = size * (0.62 + extra);
-      l.stroke();
-    });
-
-    l.restore();
-  }
-
-  function drawMetalAura(allHands, now, w, h, scale) {
-    if (!auraHands.length || auraIntensity < 0.02) return;
-
-    if (auraCanvas.width !== w || auraCanvas.height !== h) {
-      auraCanvas.width = w;
-      auraCanvas.height = h;
-    }
-
-    const l = auraCtx;
-    l.clearRect(0, 0, w, h);
-
-    const ringColors = ["#00f5ff", "#b537ff", "#ff2a85"];
-
-    auraHands.forEach(lm => {
-      const { x, y, size } = palmGeometry(lm, w, h);
-      const pulse = 1 + 0.1 * Math.sin(now * 8);
-      const radius = size * 2.1 * pulse;
-
-      l.save();
-
-      // 1. Cahaya radial di belakang telapak
-      const glow = l.createRadialGradient(x, y, size * 0.2, x, y, radius);
-      glow.addColorStop(0, "rgba(255, 255, 255, 0.95)");
-      glow.addColorStop(0.22, "rgba(0, 245, 255, 0.88)");
-      glow.addColorStop(0.5, "rgba(181, 55, 255, 0.68)");
-      glow.addColorStop(0.75, "rgba(255, 42, 133, 0.42)");
-      glow.addColorStop(1, "rgba(255, 42, 133, 0)");
-
-      l.fillStyle = glow;
-      l.beginPath();
-      l.arc(x, y, radius, 0, Math.PI * 2);
-      l.fill();
-
-      // 2. Lingkaran energi yang berdenyut dan melebar
-      for (let i = 0; i < 3; i++) {
-        const wave = (now * 0.9 + i / 3) % 1;
-
-        l.globalAlpha = 1 - wave;
-        l.strokeStyle = ringColors[i];
-        l.shadowColor = ringColors[i];
-        l.shadowBlur = 20 * scale;
-        l.lineWidth = Math.max(1.5, (7 - 5 * wave) * scale);
-        l.beginPath();
-        l.arc(x, y, size * (1 + 1.7 * wave), 0, Math.PI * 2);
-        l.stroke();
-      }
-
-      l.restore();
-    });
-
-    // Semua tangan dikecualikan agar aura tidak menutupi tangan mana pun
-    allHands.forEach(lm => cutOutHand(l, lm, w, h));
-
-    ctx.save();
-    ctx.globalAlpha = auraIntensity;
-    ctx.drawImage(auraCanvas, 0, 0);
     ctx.restore();
   }
 
@@ -1361,7 +1205,6 @@
 
       const center = twoHandHeart(normalizedHands);
 
-      const metalHands = [];
       const handOverlays = [];
 
       normalizedHands.forEach((lm, i) => {
@@ -1394,7 +1237,6 @@
           gesture = "Jempol bawah";
         } else if (rock(lm, up)) {
           counts.disco++;
-          metalHands.push(lm);
           gesture = "Metal";
         }
 
@@ -1443,15 +1285,42 @@
       // LATCH MODE METAL / ROCK
       // ========================================
 
-      if (counts.disco > 0 && now >= state.discoLockCooldownUntil) {
-        if (!state.discoLocked) {
-          state.discoLocked = true;
-          state.discoLockCooldownUntil = now + 1.0;
-          state.power.disco = Math.max(state.power.disco, Math.min(2, counts.disco));
-          spawnDiscoBurst(w, h, scale, 36);
-        } else {
-          state.discoLocked = false;
-          state.discoLockCooldownUntil = now + 1.0;
+      const isOpenCVMode = document.body.classList.contains("opencv-theme");
+
+      // Metal dianggap dilepas jika hilang lebih dari METAL_RELEASE_TIME,
+      // sehingga deteksi yang putus sesaat tidak memicu saklar lagi.
+      const newMetalGesture = counts.disco > 0 && !state.metalHeld;
+
+      if (counts.disco > 0) {
+        state.metalHeld = true;
+        state.metalLastSeen = now;
+      } else if (now - state.metalLastSeen > METAL_RELEASE_TIME) {
+        state.metalHeld = false;
+      }
+
+      if (isOpenCVMode) {
+        // Mode OpenCV: satu gesture menyalakan, gesture berikutnya mematikan.
+        // Menahan tangan tidak mengubah apa pun.
+        if (newMetalGesture) {
+          state.discoLocked = !state.discoLocked;
+
+          if (state.discoLocked) {
+            state.power.disco = Math.min(2, counts.disco);
+            spawnDiscoBurst(w, h, scale, 36);
+          }
+        }
+      } else {
+        // Mode Website Preview: perilaku lama
+        if (counts.disco > 0 && now >= state.discoLockCooldownUntil) {
+          if (!state.discoLocked) {
+            state.discoLocked = true;
+            state.discoLockCooldownUntil = now + 1.0;
+            state.power.disco = Math.max(state.power.disco, Math.min(2, counts.disco));
+            spawnDiscoBurst(w, h, scale, 36);
+          } else {
+            state.discoLocked = false;
+            state.discoLockCooldownUntil = now + 1.0;
+          }
         }
       }
 
@@ -1487,18 +1356,12 @@
 
       const rainActive = now - state.lastSeen.rain < HOLD_TIME;
       const discoActive =
-        state.discoLocked || (now - state.lastSeen.disco < HOLD_TIME);
+        state.discoLocked ||
+        (!isOpenCVMode && now - state.lastSeen.disco < HOLD_TIME);
 
-      updateMetalAura(
-        metalHands,
-        counts.rain > 0 || counts.heart > 0,
-        now
-      );
-
-      // Saat disko/aura tampil, landmark digambar setelah efek tersebut.
+      // Saat disko tampil, landmark digambar setelah efek tersebut.
       // Selain itu, urutan gambarnya sama seperti sebelumnya.
-      const overlayOnTop =
-        discoActive || discoIntensity > 0.02 || auraHands.length > 0;
+      const overlayOnTop = discoActive || discoIntensity > 0.02;
 
       if (!overlayOnTop) handOverlays.forEach(draw => draw());
 
@@ -1558,10 +1421,8 @@
       );
 
       // ========================================
-      // AURA METAL, LALU LANDMARK DI DEPANNYA
+      // LANDMARK DI DEPAN EFEK DISKO
       // ========================================
-
-      drawMetalAura(normalizedHands, now, w, h, scale);
 
       if (overlayOnTop) handOverlays.forEach(draw => draw());
 
@@ -1763,6 +1624,8 @@ placeholder.style.display = "flex";
     state.lastHanded = [];
     state.discoLocked = false;
     state.discoLockCooldownUntil = 0;
+    state.metalHeld = false;
+    state.metalLastSeen = 0;
 
     state.lastSeen = {
       rain: 0,
@@ -1774,7 +1637,6 @@ placeholder.style.display = "flex";
     rainIntensity = 0;
     discoIntensity = 0;
     wasRain = false;
-    resetMetalAura();
   }
 
   // ==========================================
