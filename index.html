@@ -6,49 +6,91 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#090d18">
   <title>Kau Goreskan Trend</title>
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+
   <link rel="stylesheet" href="/style.css">
 </head>
+
 <body>
   <main class="shell">
+
     <nav class="topbar">
-      <a class="brand" href="#"><span class="brand-mark">ᕷ</span> @<span>dreeaccc</span></a>
-      <div class="top-note"><span class="live-dot"></span> BROWSER-BASED HAND TRACKING</div>
+      <a class="brand" href="#">
+        <span class="brand-mark">ᕷ</span> @<span>dreeaccc</span>
+      </a>
+
+      <div class="top-note">
+        <span class="live-dot"></span>
+        BROWSER-BASED HAND TRACKING
+      </div>
     </nav>
 
     <section class="intro">
       <div class="eyebrow">TREND KAU GORESKAN LUKA HATI</div>
-      <h1>Let your hands<br><span>make the trend.</span></h1>
+
+      <h1>
+        Let your hands<br>
+        <span>make the trend.</span>
+      </h1>
+
       <p>Gunakan gerakan tangan untuk memunculkan efek visual secara langsung.</p>
     </section>
 
     <section class="workspace">
+
       <div class="camera-card" id="cameraCard">
+
         <div class="camera-head">
           <div>
             <div class="camera-title">Camera studio</div>
             <div class="camera-sub" id="statusText">Kamera belum dimulai</div>
           </div>
-          <div class="status-pill" id="statusPill"><i></i><span>OFFLINE</span></div>
-        </div>
 
-        <!-- PILIHAN MODE KAMERA -->
-        <div class="mode-container">
-          <span class="mode-caption">CAMERA DISPLAY MODE</span>
-          <div class="mode-switch">
-            <button type="button" class="mode-btn active" id="websiteMode">
-              <span>▣</span> Website Preview
-            </button>
-            <button type="button" class="mode-btn" id="opencvMode">
-              <span>⌘</span> Python OpenCV
-            </button>
+          <div class="status-pill" id="statusPill">
+            <i></i>
+            <span>OFFLINE</span>
           </div>
         </div>
 
+        <!-- PILIHAN MODE KAMERA -->
+
+        <div class="mode-container">
+          <span class="mode-caption">CAMERA DISPLAY MODE</span>
+
+          <div class="mode-switch">
+
+            <button
+              type="button"
+              class="mode-btn active"
+              id="websiteMode"
+            >
+              <span>▣</span> Website Preview
+            </button>
+
+            <button
+              type="button"
+              class="mode-btn"
+              id="opencvMode"
+            >
+              <span>⌘</span> Python OpenCV
+            </button>
+
+          </div>
+        </div>
+
+        <!-- AREA PREVIEW KAMERA -->
+
         <div class="stage">
-          <video id="inputVideo" playsinline muted></video>
+
+          <video
+            id="inputVideo"
+            playsinline
+            muted
+          ></video>
+
           <canvas id="outputCanvas"></canvas>
 
           <div class="stage-placeholder" id="placeholder">
@@ -57,22 +99,50 @@
             <span>Tekan tombol mulai kamera untuk memulai</span>
           </div>
 
-          <div class="stage-label">LIVE PREVIEW <span>• MIRROR MODE</span></div>
+          <div class="stage-label">
+            LIVE PREVIEW <span>• MIRROR MODE</span>
+          </div>
+
         </div>
 
+        <!-- KONTROL KAMERA -->
+
         <div class="camera-actions">
-          <button class="btn btn-primary" id="startBtn"><span>▶</span> Mulai kamera</button>
-          <button class="btn btn-secondary" id="stopBtn" disabled>Hentikan</button>
-          <button class="btn btn-ghost" id="flipBtn" title="Ganti kamera" disabled>↻</button>
+
+          <button class="btn btn-primary" id="startBtn">
+            <span>▶</span> Mulai kamera
+          </button>
+
+          <button class="btn btn-secondary" id="stopBtn" disabled>
+            Hentikan
+          </button>
+
+          <button
+            class="btn btn-ghost"
+            id="flipBtn"
+            title="Ganti kamera"
+            disabled
+          >
+            ↻
+          </button>
+
         </div>
 
         <div class="camera-foot">
-          <span><b class="key-dot"></b> Pemrosesan berlangsung di perangkat kamu</span>
+          <span>
+            <b class="key-dot"></b>
+            Pemrosesan berlangsung di perangkat kamu
+          </span>
+
           <span id="fpsLabel">-- FPS</span>
         </div>
+
       </div>
 
+      <!-- PANEL PANDUAN GESTURE -->
+
       <aside class="side-panel">
+
         <div class="panel-heading">
           <div class="eyebrow">GESTURE GUIDE</div>
           <h2>Coba gerakan ini</h2>
@@ -80,65 +150,127 @@
         </div>
 
         <div class="gesture-list">
+
           <article class="gesture-item">
             <div class="gesture-symbol rain-symbol">☟</div>
-            <div><h3>Jempol ke bawah</h3><p>Hujan dan kilatan petir</p></div>
+            <div>
+              <h3>Jempol ke bawah</h3>
+              <p>Hujan dan kilatan petir</p>
+            </div>
             <span class="gesture-tag">RAIN</span>
           </article>
 
           <article class="gesture-item">
             <div class="gesture-symbol heart-symbol">♡</div>
-            <div><h3>Finger heart</h3><p>Partikel hati dan kilau</p></div>
+            <div>
+              <h3>Finger heart</h3>
+              <p>Partikel hati dan kilau</p>
+            </div>
             <span class="gesture-tag">LOVE</span>
           </article>
 
           <article class="gesture-item">
             <div class="gesture-symbol double-symbol">♡</div>
-            <div><h3>Hati dengan dua tangan</h3><p>Hati besar di antara tangan</p></div>
+            <div>
+              <h3>Hati dengan dua tangan</h3>
+              <p>Hati besar di antara tangan</p>
+            </div>
             <span class="gesture-tag">2 HANDS</span>
           </article>
 
           <article class="gesture-item">
             <div class="gesture-symbol disco-symbol">✌</div>
-            <div><h3>Metal / rock sign</h3><p>Disko, lampu dan laser</p></div>
+            <div>
+              <h3>Metal / rock sign</h3>
+              <p>Disko, lampu dan laser</p>
+            </div>
             <span class="gesture-tag">DISCO</span>
           </article>
+
         </div>
 
         <div class="tip-box">
           <span>✦</span>
-          <p><b>Tips:</b> Pastikan tangan terlihat utuh, pencahayaan cukup, dan beri jarak dari kamera.</p>
+          <p>
+            <b>Tips:</b> Pastikan tangan terlihat utuh,
+            pencahayaan cukup, dan beri jarak dari kamera.
+          </p>
         </div>
+
       </aside>
+
     </section>
 
     <footer>
       <span>LUKA HATI / DRYY</span>
       <span>Made by Dryy</span>
     </footer>
+
   </main>
 
-  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/selfie_segmentation.js" crossorigin="anonymous"></script>
+  <!-- MEDIAPIPE -->
+
+  <script
+    src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"
+    crossorigin="anonymous">
+  </script>
+
+  <script
+    src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"
+    crossorigin="anonymous">
+  </script>
+
+  <script
+    src="https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/selfie_segmentation.js"
+    crossorigin="anonymous">
+  </script>
+
+  <!-- SCRIPT UTAMA KAMERA DAN EFEK -->
+
   <script src="/app.js"></script>
 
-  <!-- PENGATUR MODE TAMPILAN -->
-<script>
-  const websiteMode = document.getElementById("websiteMode");
-  const opencvMode = document.getElementById("opencvMode");
+  <!-- PENGATUR MODE WEBSITE DAN OPENCV -->
 
-  websiteMode.addEventListener("click", () => {
-    document.body.classList.remove("opencv-theme");
-    websiteMode.classList.add("active");
-    opencvMode.classList.remove("active");
-  });
+  <script>
+    const websiteMode = document.getElementById("websiteMode");
+    const opencvMode = document.getElementById("opencvMode");
+    const cameraCard = document.getElementById("cameraCard");
 
-  opencvMode.addEventListener("click", () => {
-    document.body.classList.add("opencv-theme");
-    opencvMode.classList.add("active");
-    websiteMode.classList.remove("active");
-  });
-</script>
+    function setCameraDisplayMode(mode) {
+      const isOpenCV = mode === "opencv";
+
+      // Ganti tema seluruh website
+      document.body.classList.toggle("opencv-theme", isOpenCV);
+
+      // Aktifkan tampilan jendela OpenCV pada kartu kamera
+      cameraCard.classList.toggle("mode-opencv", isOpenCV);
+
+      // Atur tombol mode aktif
+      websiteMode.classList.toggle("active", !isOpenCV);
+      opencvMode.classList.toggle("active", isOpenCV);
+
+      // Perbarui warna tema browser
+      const themeColor = document.querySelector('meta[name="theme-color"]');
+
+      if (themeColor) {
+        themeColor.setAttribute(
+          "content",
+          isOpenCV ? "#f1f3f5" : "#090d18"
+        );
+      }
+    }
+
+    websiteMode.addEventListener("click", () => {
+      setCameraDisplayMode("website");
+    });
+
+    opencvMode.addEventListener("click", () => {
+      setCameraDisplayMode("opencv");
+    });
+
+    // Mode awal
+    setCameraDisplayMode("website");
+  </script>
+
 </body>
 </html>
