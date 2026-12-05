@@ -89,6 +89,20 @@
   };
 
   const hearts = [];
+  const shards = [];
+
+  // Urutan hati dua tangan (detik)
+  const HEART_BREAK_AT = 1.8;   // lama hati tampil normal
+  const HEART_CRACK_TIME = 0.6; // lama retakan menjalar
+  const HEART_KEEP_TIME = 0.6;  // toleransi jika deteksi putus sesaat
+
+  const twoHeart = { start: 0, lastSeen: 0, x: 0, y: 0, active: false, split: false };
+
+  function resetTwoHeart() {
+    twoHeart.active = false;
+    twoHeart.split = false;
+    shards.length = 0;
+  }
   const drops = [];
   const splashes = [];
   const discoSparks = [];
@@ -289,6 +303,163 @@
   }
 
   // ==========================================
+  // HATI RETAK DAN PATAH
+  // ==========================================
+
+  // Garis retakan dari lekukan atas ke ujung bawah (satuan: ukuran hati)
+  const CRACK = [
+    [0, -0.31], [-0.17, -0.02], [0.13, 0.22],
+    [-0.14, 0.48], [0.1, 0.76], [0, 1.07]
+  ];
+
+  function traceCrack(size, progress) {
+    const reach = progress * (CRACK.length - 1);
+
+    ctx.beginPath();
+    ctx.moveTo(CRACK[0][0] * size, CRACK[0][1] * size);
+
+    for (let i = 1; i < CRACK.length; i++) {
+      const part = Math.min(1, reach - (i - 1));
+      if (part <= 0) break;
+
+      const [ax, ay] = CRACK[i - 1];
+      const [bx, by] = CRACK[i];
+      ctx.lineTo((ax + (bx - ax) * part) * size, (ay + (by - ay) * part) * size);
+    }
+  }
+
+  function strokeCrack(size, progress) {
+    ctx.lineJoin = "miter";
+    traceCrack(size, progress);
+    ctx.strokeStyle = "#2b0007";
+    ctx.lineWidth = size * 0.09;
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(255, 220, 225, 0.9)";
+    ctx.lineWidth = size * 0.022;
+    ctx.stroke();
+  }
+
+  // side: -1 belahan kiri, 1 belahan kanan
+  function drawHeartHalf(x, y, size, side, open) {
+    const bottom = 1.07 * size;
+
+    ctx.save();
+    ctx.translate(x + side * open * size * 0.12, y + bottom + open * size * 0.12);
+    ctx.rotate(side * open * 0.32);
+    ctx.translate(0, -bottom);
+
+    ctx.beginPath();
+    ctx.moveTo(0, -2 * size);
+    CRACK.forEach(([cx, cy]) => ctx.lineTo(cx * size, cy * size));
+    ctx.lineTo(0, 2 * size);
+    ctx.lineTo(side * 2 * size, 2 * size);
+    ctx.lineTo(side * 2 * size, -2 * size);
+    ctx.closePath();
+    ctx.clip();
+
+    drawHeart(0, 0, size, ["#ff3b4e", "#9c0014"], true);
+    strokeCrack(size, 1);
+
+    ctx.restore();
+  }
+
+  function spawnShards(x, y, scale) {
+    for (let i = 0; i < 34; i++) {
+      const angle = rand(0, Math.PI * 2);
+      const speed = rand(2, 8) * scale;
+
+      shards.push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 2 * scale,
+        size: rand(4, 11) * scale,
+        rotation: rand(0, Math.PI * 2),
+        spin: rand(-0.25, 0.25),
+        life: 1
+      });
+    }
+  }
+
+  function drawBreakingHeart(p, cy, scale, now) {
+    const size = 56 * scale;
+    const crack = (p.age - HEART_BREAK_AT) / HEART_CRACK_TIME;
+
+    if (crack < 1) {
+      // Retakan menjalar, hati bergetar dan memerah
+      const shake = 4 * scale * crack;
+      const x = p.x + rand(-shake, shake);
+      const y = cy + rand(-shake, shake);
+
+      drawHeart(x, y, size, ["#ff85c0", "#ff1e7a"], true);
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, crack * 1.6);
+      drawHeart(x, y, size, ["#ff3b4e", "#9c0014"], true);
+      ctx.globalAlpha = 1;
+      ctx.translate(x, y);
+      strokeCrack(size, crack);
+      ctx.restore();
+      return;
+    }
+
+    const since = p.age - HEART_BREAK_AT - HEART_CRACK_TIME;
+
+    if (!twoHeart.split) {
+      twoHeart.split = true;
+      hearts.length = 0;
+      spawnShards(p.x, cy + 10 * scale, scale);
+    }
+
+    // Terbelah cepat, lalu tetap patah
+    const open = 1 - Math.pow(1 - Math.min(1, since / 0.45), 3);
+
+    drawHeartHalf(p.x, cy, size, -1, open);
+    drawHeartHalf(p.x, cy, size, 1, open);
+
+    // Gelombang merah saat patah
+    if (since < 0.6) {
+      ctx.save();
+      ctx.globalAlpha = 1 - since / 0.6;
+      ctx.strokeStyle = "#ff2038";
+      ctx.lineWidth = 4 * scale;
+      ctx.beginPath();
+      ctx.arc(p.x, cy + 10 * scale, (40 + since * 220) * scale, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function drawShards(scale) {
+    for (let i = shards.length - 1; i >= 0; i--) {
+      const p = shards[i];
+
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.3 * scale;
+      p.rotation += p.spin;
+      p.life -= 0.018;
+
+      if (p.life <= 0) {
+        shards.splice(i, 1);
+        continue;
+      }
+
+      ctx.save();
+      ctx.globalAlpha = p.life;
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rotation);
+      ctx.fillStyle = i % 3 ? "#e0102a" : "#ff6675";
+      ctx.beginPath();
+      ctx.moveTo(0, -p.size);
+      ctx.lineTo(p.size * 0.7, p.size * 0.5);
+      ctx.lineTo(-p.size * 0.5, p.size * 0.35);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  // ==========================================
   // PARTIKEL HATI
   // ==========================================
 
@@ -393,7 +564,9 @@
     for (const p of bigPoints) {
       const cy = p.y - (p.grand ? 84 : 68) * scale;
 
-      if (p.grand) {
+      if (p.grand && p.age >= HEART_BREAK_AT) {
+        drawBreakingHeart(p, cy, scale, now);
+      } else if (p.grand) {
         const beat =
           1 +
           0.18 * Math.pow(Math.abs(Math.sin(now * 4.5)), 2.2);
@@ -1406,20 +1579,38 @@
       });
 
       if (center) {
-        const p = {
-          x: center.x * w,
-          y: center.y * h
-        };
+        if (!twoHeart.active) {
+          resetTwoHeart();
+          twoHeart.active = true;
+          twoHeart.start = now;
+        }
 
-        heartPts.push({
-          ...p,
-          count: 9,
-          celebration: true
-        });
+        twoHeart.lastSeen = now;
+        twoHeart.x = center.x * w;
+        twoHeart.y = center.y * h;
+      } else if (twoHeart.active && now - twoHeart.lastSeen > HEART_KEEP_TIME) {
+        // Gesture dilepas: ulang dari hati utuh pada gesture berikutnya
+        twoHeart.active = false;
+        twoHeart.split = false;
+      }
+
+      if (twoHeart.active) {
+        const p = { x: twoHeart.x, y: twoHeart.y };
+        const age = now - twoHeart.start;
+
+        // Partikel merah muda hanya selama hati masih utuh
+        if (center && age < HEART_BREAK_AT) {
+          heartPts.push({
+            ...p,
+            count: 9,
+            celebration: true
+          });
+        }
 
         bigPts.push({
           ...p,
-          grand: true
+          grand: true,
+          age
         });
       }
 
@@ -1582,6 +1773,7 @@
       }
 
       drawHearts(bigPts, scale, now);
+      drawShards(scale);
 
       // ========================================
       // PETUNJUK GESTURE & STATUS METAL LOCK
@@ -1752,6 +1944,7 @@ placeholder.style.display = "flex";
     flipBtn.disabled = true;
 
     hearts.length = 0;
+    resetTwoHeart();
     drops.length = 0;
     splashes.length = 0;
     bolt = null;
