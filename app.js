@@ -29,10 +29,13 @@
     musicIsPlaying = true;
     backgroundMusic.currentTime = 0;
 
-    backgroundMusic.play().catch(error => {
-      console.warn("Musik tidak dapat diputar:", error);
-      musicIsPlaying = false;
-    });
+    const promise = backgroundMusic.play();
+    if (promise && typeof promise.catch === "function") {
+      promise.catch(error => {
+        console.warn("Musik tidak dapat diputar:", error);
+        musicIsPlaying = false;
+      });
+    }
   }
 
   let musicEndedAt = 0;
@@ -49,7 +52,7 @@
   let lyrics = [];
 
   // Lama baris terakhir tampil (detik)
-  const FINAL_LINE_HOLD = 7;
+  const FINAL_LINE_HOLD = 9;
 
   // Tombol aktif / nonaktif lirik (pilihan disimpan di browser)
   const lyricsOnBtn = document.getElementById("lyricsOn");
@@ -112,7 +115,7 @@
   const PIPS = [2, 6, 10, 14, 18];
 
   const HOLD_TIME = 0.10;
-  const METAL_RELEASE_TIME = 0.35;
+  const METAL_HOLD_TIME = 0.25;
   const HEART_SPAWN_EVERY = 4;
   const HEART_MAX_PARTICLES = 35;
 
@@ -143,10 +146,7 @@
       heart: 1,
       disco: 1
     },
-    discoLocked: false,
-    discoLockCooldownUntil: 0,
-    metalHeld: false,
-    metalLastSeen: 0,
+    discoOn: false,
     frame: 0,
     lastFps: performance.now(),
     fpsCount: 0,
@@ -1243,7 +1243,8 @@
   }
 
   function drawDisco(active, power, now, w, h, scale, personCanvas) {
-    discoIntensity += ((active ? 1 : 0) - discoIntensity) * 0.16;
+    discoIntensity += ((active ? 1 : 0) - discoIntensity) * (active ? 0.16 : 0.3);
+    if (!active && discoIntensity < 0.02) discoSparks.length = 0;
 
     const I = discoIntensity;
     if (I < 0.02 && discoSparks.length === 0) return;
@@ -1893,53 +1894,6 @@
       }
 
       // ========================================
-      // LATCH MODE METAL / ROCK
-      // ========================================
-
-      const isOpenCVMode = document.body.classList.contains("opencv-theme");
-
-      // Metal dianggap dilepas jika hilang lebih dari METAL_RELEASE_TIME,
-      // sehingga deteksi yang putus sesaat tidak memicu saklar lagi.
-      const newMetalGesture = counts.disco > 0 && !state.metalHeld;
-
-      if (counts.disco > 0) {
-        state.metalHeld = true;
-        state.metalLastSeen = now;
-      } else if (now - state.metalLastSeen > METAL_RELEASE_TIME) {
-        state.metalHeld = false;
-      }
-
-      if (isOpenCVMode) {
-        // Mode OpenCV: satu gesture menyalakan, gesture berikutnya mematikan.
-        // Menahan tangan tidak mengubah apa pun.
-        if (newMetalGesture) {
-          state.discoLocked = !state.discoLocked;
-
-          if (state.discoLocked) {
-            state.power.disco = Math.min(2, counts.disco);
-            spawnDiscoBurst(w, h, scale, 36);
-          }
-        }
-      } else {
-        // Mode Website Preview: perilaku lama
-        if (counts.disco > 0 && now >= state.discoLockCooldownUntil) {
-          if (!state.discoLocked) {
-            state.discoLocked = true;
-            state.discoLockCooldownUntil = now + 1.0;
-            state.power.disco = Math.max(state.power.disco, Math.min(2, counts.disco));
-            spawnDiscoBurst(w, h, scale, 36);
-          } else {
-            state.discoLocked = false;
-            state.discoLockCooldownUntil = now + 1.0;
-          }
-        }
-      }
-
-      if (state.discoLocked) {
-        state.power.disco = Math.max(state.power.disco, counts.disco || 1);
-      }
-
-      // ========================================
       // PEMUTARAN MUSIK OTOMATIS
       // ========================================
 
@@ -1966,9 +1920,13 @@
       });
 
       const rainActive = now - state.lastSeen.rain < HOLD_TIME;
-      const discoActive =
-        state.discoLocked ||
-        (!isOpenCVMode && now - state.lastSeen.disco < HOLD_TIME);
+      // Disko hanya menyala selama Metal sign terlihat.
+      // Toleransi singkat mencegah kedip bila deteksi putus sesaat.
+      const discoActive = now - state.lastSeen.disco < METAL_HOLD_TIME;
+
+      // Percikan pembuka setiap kali Metal sign baru dibuat
+      if (discoActive && !state.discoOn) spawnDiscoBurst(w, h, scale, 36);
+      state.discoOn = discoActive;
 
       drawRain(
         rainActive,
@@ -2075,7 +2033,7 @@
         h - 17
       );
 
-      if (state.discoLocked) {
+      if (discoActive) {
         ctx.fillStyle = "#ff4db8";
         ctx.font = `700 ${Math.max(11, 13 * scale)}px DM Sans`;
         ctx.textAlign = "right";
@@ -2150,6 +2108,7 @@
 
       video.srcObject = state.stream;
       await video.play();
+      backgroundMusic.load();
 
       if (currentSession !== state.sessionId) return;
 
@@ -2232,10 +2191,7 @@ placeholder.style.display = "flex";
     state.lastHands = [];
     state.lastMask = null;
     state.lastHanded = [];
-    state.discoLocked = false;
-    state.discoLockCooldownUntil = 0;
-    state.metalHeld = false;
-    state.metalLastSeen = 0;
+    state.discoOn = false;
 
     state.lastSeen = {
       rain: 0,
@@ -2276,3 +2232,4 @@ placeholder.style.display = "flex";
     backgroundMusic.pause();
   });
 })();
+```[cite: 1]
