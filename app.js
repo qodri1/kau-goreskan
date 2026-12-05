@@ -90,6 +90,7 @@
 
   const hearts = [];
   const drops = [];
+  const splashes = [];
   const discoSparks = [];
 
   let bolt = null;
@@ -523,82 +524,186 @@
     return paths;
   }
 
+  // Tiga lapis hujan: jauh (tipis, lambat) sampai dekat (tebal, cepat)
+  const RAIN_LAYERS = [
+    { speed: 17, len: 18, width: 1, color: "rgba(130,170,220,.45)" },
+    { speed: 26, len: 32, width: 1.7, color: "rgba(165,205,250,.7)" },
+    { speed: 38, len: 55, width: 3, color: "rgba(220,240,255,.85)" }
+  ];
+  const MAX_DROPS = 480;
+  const MAX_SPLASHES = 90;
+
+  function drawStormSky(w, h, scale, now, I) {
+    // Langit menggelap
+    const sky = ctx.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, `rgba(4,8,22,${0.82 * I})`);
+    sky.addColorStop(0.45, `rgba(18,34,68,${0.48 * I})`);
+    sky.addColorStop(1, `rgba(6,14,32,${0.62 * I})`);
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, w, h);
+
+    // Awan badai yang bergerak di bagian atas
+    for (let i = 0; i < 9; i++) {
+      const r = (90 + (i % 3) * 35) * scale;
+      const span = w + r * 2;
+      const x = ((i * 137 * scale + now * (14 + (i % 3) * 9) * scale) % span) - r;
+      const y = (12 + (i % 4) * 14) * scale;
+      const cloud = ctx.createRadialGradient(x, y, 0, x, y, r);
+      cloud.addColorStop(0, `rgba(28,36,58,${0.85 * I})`);
+      cloud.addColorStop(0.6, `rgba(20,27,46,${0.5 * I})`);
+      cloud.addColorStop(1, "rgba(20,27,46,0)");
+      ctx.fillStyle = cloud;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+  }
+
+  function drawBolt(paths, scale, alpha) {
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.globalCompositeOperation = "screen";
+    ctx.shadowColor = "#7fb8ff";
+
+    // Pendar luar, badan petir, lalu inti putih
+    [
+      [16, "rgba(90,140,255,.3)", 30],
+      [6, "rgba(165,205,255,.85)", 16],
+      [2.4, "#ffffff", 0]
+    ].forEach(([width, color, blur]) => {
+      ctx.strokeStyle = color;
+      ctx.shadowBlur = blur * scale;
+
+      paths.forEach((path, j) => {
+        ctx.globalAlpha = alpha * (j ? 0.7 : 1);
+        ctx.lineWidth = width * scale * (j ? 0.5 : 1);
+        ctx.beginPath();
+        path.forEach((p, i) =>
+          i ? ctx.lineTo(...p) : ctx.moveTo(...p)
+        );
+        ctx.stroke();
+      });
+    });
+
+    ctx.restore();
+  }
+
   function drawRain(active, power, now, w, h, scale) {
     rainIntensity += ((active ? 1 : 0) - rainIntensity) * 0.12;
 
-    if (active) {
-      if (!wasRain) nextBolt = now + rand(0.3, 0.8);
+    const wind = (5 + 2 * Math.sin(now * 0.9)) * scale;
 
-      for (let i = 0; i < 12 * power; i++) {
+    if (active) {
+      if (!wasRain) nextBolt = now + 0.25;
+
+      for (let i = 0; i < 14 * power && drops.length < MAX_DROPS; i++) {
+        const r = Math.random();
+
         drops.push({
-          x: rand(0, w),
-          y: -20,
-          speed: rand(18, 32) * scale,
-          len: rand(15, 35) * scale
+          x: rand(0, w * 1.35),
+          y: rand(-h * 0.25, 0),
+          layer: r < 0.5 ? 0 : r < 0.85 ? 1 : 2,
+          floor: rand(h * 0.82, h)
         });
       }
 
       if (now >= nextBolt) {
         bolt = makeBolt(w, h);
         boltTime = now;
-        nextBolt = now + rand(0.7, 2) / power;
+        nextBolt = now + rand(0.9, 2.2) / power;
       }
     }
 
     wasRain = active;
 
     if (rainIntensity > 0.02) {
-      ctx.fillStyle = `rgba(45,75,125,${0.45 * rainIntensity})`;
-      ctx.fillRect(0, 0, w, h);
-    }
-
-    ctx.strokeStyle = "rgba(160,210,255,.9)";
-    ctx.lineWidth = Math.max(1, 2 * scale);
-
-    for (let i = drops.length - 1; i >= 0; i--) {
-      const d = drops[i];
-
-      ctx.beginPath();
-      ctx.moveTo(d.x, d.y);
-      ctx.lineTo(d.x - 3 * scale, d.y + d.len);
-      ctx.stroke();
-
-      d.x -= 2 * scale;
-      d.y += d.speed;
-
-      if (d.y > h + 40) drops.splice(i, 1);
+      drawStormSky(w, h, scale, now, rainIntensity);
     }
 
     const age = now - boltTime;
+    const striking = bolt && age < 0.45;
 
-    if (bolt && age < 0.35) {
-      if (age < 0.2 && !(age > 0.09 && age < 0.12)) {
-        for (let j = 0; j < bolt.length; j++) {
-          ctx.beginPath();
+    // Petir menyambar di belakang tirai hujan, berkedip dua kali
+    if (striking && (age < 0.12 || (age > 0.17 && age < 0.3))) {
+      drawBolt(bolt, scale, Math.max(0, 1 - age / 0.45));
+    }
 
-          bolt[j].forEach((p, i) =>
-            i ? ctx.lineTo(...p) : ctx.moveTo(...p)
-          );
+    // Tetesan digambar per lapisan agar tetap ringan
+    ctx.save();
+    ctx.lineCap = "round";
 
-          ctx.strokeStyle = j
-            ? "rgba(255,200,130,.8)"
-            : "rgba(255,230,170,.95)";
+    RAIN_LAYERS.forEach((layer, index) => {
+      ctx.strokeStyle = layer.color;
+      ctx.lineWidth = Math.max(0.7, layer.width * scale);
+      ctx.beginPath();
 
-          ctx.lineWidth = (j ? 4 : 7) * scale;
-          ctx.shadowBlur = 18;
-          ctx.shadowColor = "#9ddcff";
-          ctx.stroke();
-          ctx.shadowBlur = 0;
-        }
+      for (const d of drops) {
+        if (d.layer !== index) continue;
+
+        const speed = layer.speed * scale;
+        const slant = (wind / speed) * layer.len * scale;
+
+        ctx.moveTo(d.x, d.y);
+        ctx.lineTo(d.x - slant, d.y + layer.len * scale);
+        d.x -= wind;
+        d.y += speed;
       }
 
+      ctx.stroke();
+    });
+
+    // Hapus tetesan yang jatuh dan buat cipratan di bagian bawah
+    for (let i = drops.length - 1; i >= 0; i--) {
+      const d = drops[i];
+      if (d.y < d.floor) continue;
+
+      if (d.layer > 0 && splashes.length < MAX_SPLASHES) {
+        splashes.push({ x: d.x, y: d.floor, age: 0, size: d.layer });
+      }
+
+      drops.splice(i, 1);
+    }
+
+    ctx.strokeStyle = "#cfe8ff";
+    ctx.lineWidth = Math.max(0.8, 1.2 * scale);
+
+    for (let i = splashes.length - 1; i >= 0; i--) {
+      const p = splashes[i];
+      const t = ++p.age / 12;
+
+      if (t >= 1) {
+        splashes.splice(i, 1);
+        continue;
+      }
+
+      const r = (3 + 11 * t) * p.size * scale;
+
+      ctx.globalAlpha = (1 - t) * 0.75;
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y, r, r * 0.28, 0, 0, Math.PI * 2);
+      ctx.moveTo(p.x - r * 0.4, p.y);
+      ctx.lineTo(p.x - r * 0.8, p.y - r * (1 - t));
+      ctx.moveTo(p.x + r * 0.4, p.y);
+      ctx.lineTo(p.x + r * 0.8, p.y - r * (1 - t));
+      ctx.stroke();
+    }
+
+    ctx.restore();
+
+    if (striking) {
+      // Kilatan menerangi seluruh layar
       const flash =
-        0.55 * Math.max(0, 1 - age / 0.35) +
-        0.25 * Math.max(0, 1 - Math.abs(age - 0.13) / 0.06);
+        0.45 * Math.max(0, 1 - age / 0.14) +
+        0.28 * Math.max(0, 1 - Math.abs(age - 0.21) / 0.08);
 
       if (flash > 0.01) {
-        ctx.fillStyle = `rgba(245,250,255,${flash})`;
+        ctx.fillStyle = `rgba(215,232,255,${flash})`;
         ctx.fillRect(0, 0, w, h);
+      }
+
+      // Getaran singkat saat petir menyambar
+      if (active && age < 0.2) {
+        const shake = 9 * scale * (1 - age / 0.2);
+        ctx.drawImage(canvas, rand(-shake, shake), rand(-shake, shake));
       }
     }
   }
@@ -1359,12 +1464,6 @@
         state.discoLocked ||
         (!isOpenCVMode && now - state.lastSeen.disco < HOLD_TIME);
 
-      // Saat disko tampil, landmark digambar setelah efek tersebut.
-      // Selain itu, urutan gambarnya sama seperti sebelumnya.
-      const overlayOnTop = discoActive || discoIntensity > 0.02;
-
-      if (!overlayOnTop) handOverlays.forEach(draw => draw());
-
       drawRain(
         rainActive,
         state.power.rain,
@@ -1421,10 +1520,10 @@
       );
 
       // ========================================
-      // LANDMARK DI DEPAN EFEK DISKO
+      // LANDMARK DI DEPAN EFEK
       // ========================================
 
-      if (overlayOnTop) handOverlays.forEach(draw => draw());
+      handOverlays.forEach(draw => draw());
 
       // ========================================
       // PARTIKEL HATI
@@ -1617,6 +1716,8 @@ placeholder.style.display = "flex";
 
     hearts.length = 0;
     drops.length = 0;
+    splashes.length = 0;
+    bolt = null;
     discoSparks.length = 0;
 
     state.lastHands = [];
