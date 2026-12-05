@@ -47,8 +47,8 @@
   const PIPS = [2, 6, 10, 14, 18];
 
   const HOLD_TIME = 0.10;
-  const HEART_SPAWN_EVERY = 2;
-  const HEART_MAX_PARTICLES = 120;
+  const HEART_SPAWN_EVERY = 4;
+  const HEART_MAX_PARTICLES = 35;
 
   const palette = [
     ["#ff75b5", "#ff2e83"],
