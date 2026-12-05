@@ -35,9 +35,74 @@
     });
   }
 
+  let musicEndedAt = 0;
+
   backgroundMusic.addEventListener("ended", () => {
+    musicEndedAt = performance.now() / 1000;
     musicIsPlaying = false;
   });
+
+  // ==========================================
+  // LIRIK (dibaca dari assets/lyrics.lrc)
+  // ==========================================
+
+  let lyrics = [];
+
+  // Lama baris terakhir tampil (detik)
+  const FINAL_LINE_HOLD = 7;
+
+  // Tombol aktif / nonaktif lirik (pilihan disimpan di browser)
+  const lyricsOnBtn = document.getElementById("lyricsOn");
+  const lyricsOffBtn = document.getElementById("lyricsOff");
+  let lyricsEnabled = true;
+
+  try {
+    lyricsEnabled = localStorage.getItem("lyricsEnabled") !== "off";
+  } catch (e) {}
+
+  function setLyricsEnabled(enabled) {
+    lyricsEnabled = enabled;
+
+    [[lyricsOnBtn, enabled], [lyricsOffBtn, !enabled]].forEach(([btn, on]) => {
+      if (!btn) return;
+      btn.classList.toggle("active", on);
+      btn.setAttribute("aria-pressed", String(on));
+    });
+
+    try {
+      localStorage.setItem("lyricsEnabled", enabled ? "on" : "off");
+    } catch (e) {}
+  }
+
+  lyricsOnBtn?.addEventListener("click", () => setLyricsEnabled(true));
+  lyricsOffBtn?.addEventListener("click", () => setLyricsEnabled(false));
+  setLyricsEnabled(lyricsEnabled);
+
+  // Format tiap baris: [menit:detik] teks
+  function parseLrc(text) {
+    const result = [];
+
+    text.split(/\r?\n/).forEach(row => {
+      const tags = [...row.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)];
+      const words = row.replace(/\[[^\]]*\]/g, "").trim();
+
+      tags.forEach(tag => {
+        result.push({
+          time: Number(tag[1]) * 60 + Number(tag[2]),
+          text: words
+        });
+      });
+    });
+
+    return result.sort((a, b) => a.time - b.time);
+  }
+
+  fetch("./assets/lyrics.lrc", { cache: "no-cache" })
+    .then(res => (res.ok ? res.text() : ""))
+    .then(text => {
+      lyrics = parseLrc(text);
+    })
+    .catch(error => console.warn("Lirik tidak dapat dimuat:", error));
 
   // ==========================================
   // PENGATURAN DETEKSI
@@ -1343,6 +1408,220 @@
   }
 
   // ==========================================
+  // LIRIK BERGAYA VIDEO EDIT (TYPING KIRI-KANAN)
+  // ==========================================
+
+  const fontLink = document.createElement("link");
+  fontLink.rel = "stylesheet";
+  fontLink.href =
+    "https://fonts.googleapis.com/css2?family=Anton&family=Caveat:wght@700&display=swap";
+  fontLink.onload = () => {
+    document.fonts.load('40px "Anton"');
+    document.fonts.load('700 40px "Caveat"');
+  };
+  document.head.appendChild(fontLink);
+
+  const BIG_FONT = px => `${px}px "Anton", Impact, sans-serif`;
+  const SCRIPT_FONT = px => `700 ${px}px "Caveat", cursive`;
+
+  // Posisi bergantian: kiri atas, kanan bawah, kanan atas, kiri bawah
+  const LYRIC_SPOTS = [
+    { side: -1, y: 0.2, tilt: -0.07, color: "#00f5ff" },
+    { side: 1, y: 0.62, tilt: 0.06, color: "#ff2a85" },
+    { side: 1, y: 0.2, tilt: 0.07, color: "#ffe600" },
+    { side: -1, y: 0.62, tilt: -0.06, color: "#8dff3a" }
+  ];
+
+  // Kecepatan mengetik paling lambat (detik per huruf)
+  const TYPE_SPEED = 0.08;
+  // Jeda antar kata, setara sekian huruf
+  const WORD_PAUSE = 2;
+
+  // Kata terpanjang jadi sorotan; kata lain disusun pendek per baris
+  function layoutLyric(text) {
+    const words = text.split(/\s+/);
+    const star = words.reduce(
+      (best, word, i) => (word.length > words[best].length ? i : best),
+      0
+    );
+    const rows = [];
+
+    words.forEach((word, i) => {
+      const item = { word, order: i, star: i === star };
+      const row = rows[rows.length - 1];
+      const fits =
+        row && !item.star && !row[0].star && row.length < 3 &&
+        row.map(x => x.word).join(" ").length + word.length < 12;
+
+      if (fits) row.push(item);
+      else rows.push([item]);
+    });
+
+    return rows;
+  }
+
+  function drawLyrics(w, h, scale) {
+    if (!lyricsEnabled || !lyrics.length) return;
+    if (backgroundMusic.paused && !backgroundMusic.ended) return;
+
+    // Setelah lagu habis, waktu tetap berjalan agar baris terakhir tidak terpotong
+    const time = backgroundMusic.ended
+      ? backgroundMusic.duration + (performance.now() / 1000 - musicEndedAt)
+      : backgroundMusic.currentTime;
+
+    let index = -1;
+
+    while (index + 1 < lyrics.length && lyrics[index + 1].time <= time) index++;
+
+    // Penanda kosong setelah baris terakhir tidak langsung menghapusnya
+    let lastText = lyrics.length - 1;
+    while (lastText >= 0 && !lyrics[lastText].text) lastText--;
+    if (index > lastText) index = lastText;
+
+    const line = lyrics[index];
+    if (!line || !line.text) return;
+
+    const isFinal = index === lastText;
+    const next = lyrics[index + 1];
+    const end = isFinal ? line.time + FINAL_LINE_HOLD : next.time;
+
+    if (time >= end) return;
+
+    // Baris terakhir diketik dengan kecepatan normal, bukan diulur
+    const duration = isFinal ? 4 : Math.max(0.4, end - line.time);
+    const age = time - line.time;
+
+    // Teks membesar dan memudar sesaat sebelum berganti
+    const exit = Math.max(0, 1 - (end - time) / (isFinal ? 0.8 : 0.18));
+
+    const spot = LYRIC_SPOTS[index % LYRIC_SPOTS.length];
+    const rows = layoutLyric(line.text.toUpperCase());
+
+    // Jadwal ketik: kata muncul bergantian, huruf demi huruf
+    const words = line.text.split(/\s+/);
+    const starts = [];
+    let units = 0;
+
+    words.forEach(word => {
+      starts.push(units);
+      units += Array.from(word).length + WORD_PAUSE;
+    });
+
+    // Baris cepat diketik lebih cepat agar selesai sebelum berganti
+    const charTime = Math.min(TYPE_SPEED, (duration * 0.7) / units);
+    const typedUnits = age / charTime;
+    const base = 38 * scale;
+    const margin = 22 * scale;
+
+    const fontFor = star => (star ? SCRIPT_FONT(base * 1.7) : BIG_FONT(base));
+    const label = item => (item.star ? item.word.toLowerCase() : item.word);
+
+    ctx.save();
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.lineJoin = "round";
+
+    // Ukur tiap baris agar blok teks muat di sisi layar
+    const sizes = rows.map(row => {
+      ctx.font = fontFor(row[0].star);
+      const gap = base * 0.28;
+      const widths = row.map(item => ctx.measureText(label(item)).width);
+
+      return {
+        gap,
+        widths,
+        width: widths.reduce((a, c) => a + c, 0) + gap * (row.length - 1),
+        height: base * (row[0].star ? 1.4 : 1.15)
+      };
+    });
+
+    const blockW = Math.max(...sizes.map(r => r.width));
+    const blockH = sizes.reduce((sum, r) => sum + r.height, 0);
+    const fit = Math.min(1, (w * 0.42) / blockW, (h * 0.5) / blockH);
+
+    const x = spot.side < 0 ? margin : w - margin;
+    const top = Math.max(
+      50 * scale,
+      Math.min(h * spot.y, h - 50 * scale - blockH * fit)
+    );
+
+    ctx.translate(x, top + (blockH * fit) / 2);
+    ctx.rotate(spot.tilt);
+    ctx.scale(fit * (1 + 0.25 * exit), fit * (1 + 0.25 * exit));
+    ctx.globalAlpha = 1 - exit;
+
+    let rowY = -blockH / 2;
+
+    rows.forEach((row, r) => {
+      const info = sizes[r];
+      let wordX = spot.side < 0 ? 0 : -info.width;
+      const centerY = rowY + info.height / 2;
+
+      row.forEach((item, i) => {
+        const width = info.widths[i];
+        const letters = Array.from(label(item));
+        const since = typedUnits - starts[item.order];
+
+        if (since >= 0) {
+          const shown = Math.min(letters.length, Math.floor(since) + 1);
+          const typed = letters.slice(0, shown).join("");
+
+          // Hentakan kecil saat kata mulai diketik
+          const hit = Math.max(0, 1 - (since * charTime) / 0.16);
+          const isLast = item.order === words.length - 1;
+          const isTyping = isLast || typedUnits < starts[item.order + 1];
+
+          ctx.save();
+          ctx.translate(wordX + width / 2, centerY);
+          ctx.scale(1 + 0.16 * hit, 1 + 0.16 * hit);
+          ctx.font = fontFor(item.star);
+
+          const left = -width / 2;
+
+          // Bayangan tebal bergeser ala teks editan
+          ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
+          ctx.fillText(typed, left + 4 * scale, 5 * scale);
+
+          ctx.strokeStyle = "#0b0b14";
+          ctx.lineWidth = 6 * scale;
+          ctx.strokeText(typed, left, 0);
+
+          if (item.star) {
+            ctx.shadowColor = spot.color;
+            ctx.shadowBlur = 22 * scale;
+          }
+
+          ctx.fillStyle = item.star ? spot.color : "#ffffff";
+          ctx.fillText(typed, left, 0);
+
+          // Kursor ketik, berkedip setelah kata terakhir selesai
+          const done = isLast && shown === letters.length;
+
+          if (isTyping && (!done || Math.floor(time * 3) % 2 === 0)) {
+            ctx.shadowColor = spot.color;
+            ctx.shadowBlur = 12 * scale;
+            ctx.fillStyle = spot.color;
+            ctx.fillRect(
+              left + ctx.measureText(typed).width + 4 * scale,
+              -base * 0.5,
+              4 * scale,
+              base
+            );
+          }
+
+          ctx.restore();
+        }
+
+        wordX += width + info.gap;
+      });
+
+      rowY += info.height;
+    });
+
+    ctx.restore();
+  }
+
+  // ==========================================
   // TAMPILAN LANDMARK TANGAN
   // ==========================================
 
@@ -1773,6 +2052,7 @@
 
       drawHearts(bigPts, scale, now);
       drawShards(scale);
+      drawLyrics(w, h, scale);
 
       // ========================================
       // PETUNJUK GESTURE & STATUS METAL LOCK
