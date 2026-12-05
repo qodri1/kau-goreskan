@@ -886,87 +886,122 @@
     }
   }
 
-  // Satu tangan: 2 sinar per sudut. Dua tangan: 3 sinar per sudut.
-  function drawLaserBeams(l, w, h, scale, now, power, beatPulse) {
-    const beams = power >= 2 ? 3 : 2;
+  // Gaya laser konser. Warna berganti mengikuti ketukan.
+  const LASER_BPM = 128;
+  const LASER_COLORS = ["#00f5ff", "#ff2a85", "#8dff3a", "#b537ff"];
+
+  function laserBeat(now) {
+    const t = now * LASER_BPM / 60;
+    return { index: Math.floor(t), hit: Math.pow(1 - (t % 1), 2) };
+  }
+
+  function traceBeam(l, ox, oy, angle, length, color, width, alpha) {
+    const tx = ox + Math.cos(angle) * length;
+    const ty = oy + Math.sin(angle) * length;
+
+    // Pendar lebar, sinar warna, lalu inti putih
+    [
+      [width * 5, 0.16, color],
+      [width * 2, 0.7, color],
+      [width * 0.6, 1, "#ffffff"]
+    ].forEach(([lineWidth, a, tone]) => {
+      l.globalAlpha = a * alpha;
+      l.strokeStyle = tone;
+      l.lineWidth = lineWidth;
+      l.beginPath();
+      l.moveTo(ox, oy);
+      l.lineTo(tx, ty);
+      l.stroke();
+    });
+  }
+
+  function laserSource(l, x, y, radius, color) {
+    const flare = l.createRadialGradient(x, y, 0, x, y, radius);
+    flare.addColorStop(0, "#ffffff");
+    flare.addColorStop(0.25, color);
+    flare.addColorStop(1, "rgba(0, 0, 0, 0)");
+
+    l.globalAlpha = 1;
+    l.fillStyle = flare;
+    l.beginPath();
+    l.arc(x, y, radius, 0, Math.PI * 2);
+    l.fill();
+  }
+
+  // Kipas laser dari tengah atas, di BELAKANG orang
+  function drawLaserFan(l, w, h, scale, now, power) {
+    const { index, hit } = laserBeat(now);
+    const color = LASER_COLORS[index % LASER_COLORS.length];
+    const count = power >= 2 ? 9 : 7;
+    const length = Math.hypot(w, h);
+    const ox = w / 2;
+    const oy = 12 * scale;
+
+    // Kipas membuka, menutup, dan berayun
+    const spread = 0.7 + 1.3 * (0.5 + 0.5 * Math.sin(now * 1.7));
+    const center = Math.PI / 2 + Math.sin(now * 0.9) * 0.3;
+    const angles = Array.from(
+      { length: count },
+      (_, i) => center - spread / 2 + (spread * i) / (count - 1)
+    );
+
+    l.save();
+    l.globalCompositeOperation = "screen";
+    l.lineCap = "round";
+
+    // Lembaran cahaya tipis di antara sinar
+    const sheet = l.createRadialGradient(ox, oy, 0, ox, oy, length);
+    sheet.addColorStop(0, color);
+    sheet.addColorStop(1, "rgba(0, 0, 0, 0)");
+    l.fillStyle = sheet;
+    l.globalAlpha = 0.18 + 0.2 * hit;
+
+    for (let i = 0; i < count - 1; i += 2) {
+      l.beginPath();
+      l.moveTo(ox, oy);
+      for (const a of [angles[i], angles[i + 1]]) {
+        l.lineTo(ox + Math.cos(a) * length, oy + Math.sin(a) * length);
+      }
+      l.closePath();
+      l.fill();
+    }
+
+    angles.forEach(a =>
+      traceBeam(l, ox, oy, a, length, color, 2.6 * scale, 0.75 + 0.25 * hit)
+    );
+
+    laserSource(l, ox, oy, (45 + 25 * hit) * scale, color);
+    l.restore();
+  }
+
+  // Sinar tebal menyilang dari sudut bawah, di DEPAN orang
+  function drawLaserCross(l, w, h, scale, now, power) {
+    const { index, hit } = laserBeat(now);
+    const beams = power >= 2 ? 2 : 1;
     const length = Math.hypot(w, h) * 1.1;
 
-    [
-      { x: 0, dir: 1, color: "#00f5ff" },
-      { x: w, dir: -1, color: "#ff2a85" }
-    ].forEach((side, si) => {
-      const ox = side.x;
-      const oy = 14 * scale;
+    l.save();
+    l.globalCompositeOperation = "screen";
+    l.lineCap = "round";
 
-      l.save();
-      l.globalCompositeOperation = "screen";
+    [1, -1].forEach((dir, side) => {
+      const ox = dir === 1 ? 0 : w;
+      const color = LASER_COLORS[(index + side + 1) % LASER_COLORS.length];
 
       for (let k = 0; k < beams; k++) {
-        const color = k === 1 ? "#b537ff" : side.color;
-        const sweep = Math.sin(now * 1.6 + si * 0.8) * 0.2;
-        const base = 0.35 + k * (0.8 / beams) + sweep;
-        const angle = side.dir === 1 ? base : Math.PI - base;
-        const dx = Math.cos(angle);
-        const dy = Math.sin(angle);
-        const tx = ox + dx * length;
-        const ty = oy + dy * length;
+        const lift = 0.75 + k * 0.32 + Math.sin(now * 2.3 + k * 1.7) * 0.28;
+        const angle = dir === 1 ? -lift : -Math.PI + lift;
 
-        // Tiga lapis: pendar lebar, sinar warna, inti putih
-        [
-          [30, 0.2, color],
-          [11, 0.6, color],
-          [3, 0.95, "#ffffff"]
-        ].forEach(([width, alpha, tone]) => {
-          const half = (width * scale) / 2;
-          const grad = l.createLinearGradient(ox, oy, tx, ty);
-          grad.addColorStop(0, tone);
-          grad.addColorStop(0.65, tone);
-          grad.addColorStop(1, "rgba(0, 0, 0, 0)");
-
-          l.globalAlpha = alpha * (0.8 + 0.2 * beatPulse);
-          l.fillStyle = grad;
-          l.beginPath();
-          l.moveTo(ox, oy);
-          l.lineTo(tx - dy * half, ty + dx * half);
-          l.lineTo(tx + dy * half, ty - dx * half);
-          l.closePath();
-          l.fill();
-        });
-
-        // Denyut energi yang meluncur di sepanjang sinar
-        const travel = ((now * 0.8 + k * 0.33 + si * 0.5) % 1) * length * 0.8;
-
-        l.globalAlpha = 0.9;
-        l.strokeStyle = "#ffffff";
-        l.lineCap = "round";
-        l.lineWidth = 4 * scale;
-        l.shadowColor = color;
-        l.shadowBlur = 16 * scale;
-        l.beginPath();
-        l.moveTo(ox + dx * travel, oy + dy * travel);
-        l.lineTo(
-          ox + dx * (travel + 34 * scale),
-          oy + dy * (travel + 34 * scale)
+        traceBeam(
+          l, ox, h, angle, length, color,
+          (4 + 2.5 * hit) * scale, 0.8 + 0.2 * hit
         );
-        l.stroke();
-        l.shadowBlur = 0;
       }
 
-      // Sumber laser yang bersinar
-      const flareR = 46 * scale * (0.85 + 0.15 * beatPulse);
-      const flare = l.createRadialGradient(ox, oy, 0, ox, oy, flareR);
-      flare.addColorStop(0, "#ffffff");
-      flare.addColorStop(0.3, side.color);
-      flare.addColorStop(1, "rgba(0, 0, 0, 0)");
-
-      l.globalAlpha = 0.9;
-      l.fillStyle = flare;
-      l.beginPath();
-      l.arc(ox, oy, flareR, 0, Math.PI * 2);
-      l.fill();
-
-      l.restore();
+      laserSource(l, ox, h, (55 + 35 * hit) * scale, color);
     });
+
+    l.restore();
   }
 
   function drawDisco(active, power, now, w, h, scale, personCanvas) {
@@ -992,8 +1027,8 @@
       h * 0.5,
       Math.hypot(w, h) * 0.72
     );
-    bgGrad.addColorStop(0, "rgba(18, 6, 36, 0.12)");
-    bgGrad.addColorStop(1, "rgba(4, 5, 16, 0.48)");
+    bgGrad.addColorStop(0, "rgba(10, 4, 26, 0.45)");
+    bgGrad.addColorStop(1, "rgba(2, 3, 12, 0.76)");
     l.fillStyle = bgGrad;
     l.fillRect(0, 0, w, h);
 
@@ -1030,8 +1065,8 @@
       l.restore();
     }
 
-    // 3. Laser neon dari dua sudut atas
-    drawLaserBeams(l, w, h, scale, now, power, beatPulse);
+    // 3. Kipas laser (belakang)
+    drawLaserFan(l, w, h, scale, now, power);
 
     // 4. Partikel percikan laser (discoSparks)
     for (let i = discoSparks.length - 1; i >= 0; i--) {
@@ -1120,6 +1155,8 @@
       l.fillRect(0, 0, w, h);
       l.restore();
     }
+
+    drawLaserCross(l, w, h, scale, now, power);
 
     ctx.save();
     ctx.globalAlpha = I;
