@@ -469,3 +469,163 @@ footer {
     letter-spacing: -1.8px;
   }
 }
+
+
+/* =====================================
+   CAMERA DISPLAY MODE SWITCHER
+===================================== */
+
+.mode-container {
+  margin-bottom: 14px;
+}
+
+.mode-caption {
+  display: block;
+  color: #8794aa;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.3px;
+  margin-bottom: 8px;
+}
+
+.mode-switch {
+  display: flex;
+  gap: 7px;
+  padding: 5px;
+  background: #0b1120;
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 10px;
+}
+
+.mode-btn {
+  flex: 1;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  padding: 10px 12px;
+  background: transparent;
+  color: #8d9ab0;
+  font: 600 11px "DM Sans";
+  cursor: pointer;
+  transition: .2s;
+}
+
+.mode-btn:hover {
+  color: #fff;
+  background: rgba(255,255,255,.04);
+}
+
+.mode-btn.active {
+  background: #263249;
+  color: #c4b8ff;
+  border-color: rgba(169,154,255,.25);
+  box-shadow: 0 3px 12px rgba(0,0,0,.15);
+}
+
+.mode-btn span {
+  margin-right: 5px;
+}
+
+/* =====================================
+   PYTHON OPENCV STYLE
+===================================== */
+
+.camera-card.mode-opencv {
+  background: #111111;
+  border-color: #343434;
+  border-radius: 8px;
+  box-shadow: 0 15px 40px rgba(0,0,0,.4);
+}
+
+.camera-card.mode-opencv .camera-head {
+  background: #1e1e1e;
+  padding: 12px;
+  margin: -19px -19px 15px;
+  border-bottom: 1px solid #383838;
+}
+
+.camera-card.mode-opencv .camera-title {
+  font-family: Consolas, monospace;
+  font-size: 13px;
+  color: #eeeeee;
+}
+
+.camera-card.mode-opencv .camera-sub {
+  font-family: Consolas, monospace;
+  color: #a0a0a0;
+}
+
+.camera-card.mode-opencv .stage {
+  background: #000;
+  border: 1px solid #444;
+  border-radius: 2px;
+  aspect-ratio: 4 / 3;
+}
+
+.camera-card.mode-opencv .stage::before {
+  content: "●  ●  ●     Python OpenCV — Camera Output";
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 27px;
+  display: flex;
+  align-items: center;
+  padding-left: 11px;
+  background: #252526;
+  color: #cccccc;
+  font: 11px Consolas, monospace;
+  border-bottom: 1px solid #444;
+}
+
+.camera-card.mode-opencv #outputCanvas {
+  padding-top: 27px;
+  object-fit: contain;
+}
+
+.camera-card.mode-opencv .stage-label {
+  display: none;
+}
+
+.camera-card.mode-opencv .stage-placeholder {
+  padding-top: 27px;
+  background: #000;
+}
+
+.camera-card.mode-opencv .stage-placeholder strong {
+  font-family: Consolas, monospace;
+  color: #ddd;
+}
+
+.camera-card.mode-opencv .stage-placeholder span {
+  font-family: Consolas, monospace;
+  color: #999;
+}
+
+.camera-card.mode-opencv .camera-actions {
+  border-top: 1px solid #333;
+  padding-top: 13px;
+}
+
+.camera-card.mode-opencv .btn {
+  border-radius: 3px;
+  font-family: Consolas, monospace;
+}
+
+.camera-card.mode-opencv .camera-foot {
+  font-family: Consolas, monospace;
+  color: #999;
+}
+
+/* Tampilan HP */
+@media (max-width: 460px) {
+  .mode-btn {
+    font-size: 10px;
+    padding: 9px 5px;
+  }
+
+  .camera-card.mode-opencv .camera-head {
+    margin: -12px -12px 15px;
+  }
+}
+
