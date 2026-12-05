@@ -27,12 +27,17 @@
     if (musicIsPlaying) return;
 
     musicIsPlaying = true;
-    backgroundMusic.currentTime = 0;
+    try {
+      backgroundMusic.currentTime = 0;
+    } catch (e) {}
 
-    backgroundMusic.play().catch(error => {
-      console.warn("Musik tidak dapat diputar:", error);
-      musicIsPlaying = false;
-    });
+    const promise = backgroundMusic.play();
+    if (promise && typeof promise.catch === "function") {
+      promise.catch(error => {
+        console.warn("Musik tidak dapat diputar:", error);
+        musicIsPlaying = false;
+      });
+    }
   }
 
   let musicEndedAt = 0;
@@ -47,11 +52,8 @@
   // ==========================================
 
   let lyrics = [];
+  const FINAL_LINE_HOLD = 9;
 
-  // Lama baris terakhir tampil (detik)
-  const FINAL_LINE_HOLD = 7;
-
-  // Tombol aktif / nonaktif lirik (pilihan disimpan di browser)
   const lyricsOnBtn = document.getElementById("lyricsOn");
   const lyricsOffBtn = document.getElementById("lyricsOff");
   let lyricsEnabled = true;
@@ -78,7 +80,6 @@
   lyricsOffBtn?.addEventListener("click", () => setLyricsEnabled(false));
   setLyricsEnabled(lyricsEnabled);
 
-  // Format tiap baris: [menit:detik] teks
   function parseLrc(text) {
     const result = [];
 
@@ -112,7 +113,7 @@
   const PIPS = [2, 6, 10, 14, 18];
 
   const HOLD_TIME = 0.10;
-  const METAL_RELEASE_TIME = 0.35;
+  const METAL_HOLD_TIME = 0.25;
   const HEART_SPAWN_EVERY = 4;
   const HEART_MAX_PARTICLES = 35;
 
@@ -143,10 +144,7 @@
       heart: 1,
       disco: 1
     },
-    discoLocked: false,
-    discoLockCooldownUntil: 0,
-    metalHeld: false,
-    metalLastSeen: 0,
+    discoOn: false,
     frame: 0,
     lastFps: performance.now(),
     fpsCount: 0,
@@ -156,10 +154,9 @@
   const hearts = [];
   const shards = [];
 
-  // Urutan hati dua tangan (detik)
-  const HEART_BREAK_AT = 1.8;   // lama hati tampil normal
-  const HEART_CRACK_TIME = 0.6; // lama retakan menjalar
-  const HEART_KEEP_TIME = 0.6;  // toleransi jika deteksi putus sesaat
+  const HEART_BREAK_AT = 1.8;
+  const HEART_CRACK_TIME = 0.6;
+  const HEART_KEEP_TIME = 0.6;
 
   const twoHeart = { start: 0, lastSeen: 0, x: 0, y: 0, active: false, split: false };
 
@@ -168,6 +165,7 @@
     twoHeart.split = false;
     shards.length = 0;
   }
+
   const drops = [];
   const splashes = [];
   const discoSparks = [];
@@ -237,10 +235,6 @@
   function rock(lm, up) {
     return up[1] && up[4] && !up[2] && !up[3];
   }
-
-  // ==========================================
-  // DETEKSI GESTURE HATI DUA TANGAN
-  // ==========================================
 
   function twoHandHeart(hands) {
     if (hands.length < 2) return null;
@@ -367,11 +361,6 @@
     ctx.restore();
   }
 
-  // ==========================================
-  // HATI RETAK DAN PATAH
-  // ==========================================
-
-  // Garis retakan dari lekukan atas ke ujung bawah (satuan: ukuran hati)
   const CRACK = [
     [0, -0.31], [-0.17, -0.02], [0.13, 0.22],
     [-0.14, 0.48], [0.1, 0.76], [0, 1.07]
@@ -404,7 +393,6 @@
     ctx.stroke();
   }
 
-  // side: -1 belahan kiri, 1 belahan kanan
   function drawHeartHalf(x, y, size, side, open) {
     const bottom = 1.07 * size;
 
@@ -451,7 +439,6 @@
     const crack = (p.age - HEART_BREAK_AT) / HEART_CRACK_TIME;
 
     if (crack < 1) {
-      // Retakan menjalar, hati bergetar dan memerah
       const shake = 4 * scale * crack;
       const x = p.x + rand(-shake, shake);
       const y = cy + rand(-shake, shake);
@@ -475,13 +462,11 @@
       spawnShards(p.x, cy + 10 * scale, scale);
     }
 
-    // Terbelah cepat, lalu tetap patah
     const open = 1 - Math.pow(1 - Math.min(1, since / 0.45), 3);
 
     drawHeartHalf(p.x, cy, size, -1, open);
     drawHeartHalf(p.x, cy, size, 1, open);
 
-    // Gelombang merah saat patah
     if (since < 0.6) {
       ctx.save();
       ctx.globalAlpha = 1 - since / 0.6;
@@ -523,10 +508,6 @@
       ctx.restore();
     }
   }
-
-  // ==========================================
-  // PARTIKEL HATI
-  // ==========================================
 
   function spawnHearts(x, y, count, scale, celebration = false) {
     const amount = celebration ? Math.max(count, 9) : count;
@@ -762,7 +743,6 @@
     return paths;
   }
 
-  // Tiga lapis hujan: jauh (tipis, lambat) sampai dekat (tebal, cepat)
   const RAIN_LAYERS = [
     { speed: 17, len: 18, width: 1, color: "rgba(130,170,220,.45)" },
     { speed: 26, len: 32, width: 1.7, color: "rgba(165,205,250,.7)" },
@@ -772,7 +752,6 @@
   const MAX_SPLASHES = 90;
 
   function drawStormSky(w, h, scale, now, I) {
-    // Langit menggelap
     const sky = ctx.createLinearGradient(0, 0, 0, h);
     sky.addColorStop(0, `rgba(4,8,22,${0.82 * I})`);
     sky.addColorStop(0.45, `rgba(18,34,68,${0.48 * I})`);
@@ -780,7 +759,6 @@
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, w, h);
 
-    // Awan badai yang bergerak di bagian atas
     for (let i = 0; i < 9; i++) {
       const r = (90 + (i % 3) * 35) * scale;
       const span = w + r * 2;
@@ -802,7 +780,6 @@
     ctx.globalCompositeOperation = "screen";
     ctx.shadowColor = "#7fb8ff";
 
-    // Pendar luar, badan petir, lalu inti putih
     [
       [16, "rgba(90,140,255,.3)", 30],
       [6, "rgba(165,205,255,.85)", 16],
@@ -860,12 +837,10 @@
     const age = now - boltTime;
     const striking = bolt && age < 0.45;
 
-    // Petir menyambar di belakang tirai hujan, berkedip dua kali
     if (striking && (age < 0.12 || (age > 0.17 && age < 0.3))) {
       drawBolt(bolt, scale, Math.max(0, 1 - age / 0.45));
     }
 
-    // Tetesan digambar per lapisan agar tetap ringan
     ctx.save();
     ctx.lineCap = "round";
 
@@ -889,7 +864,6 @@
       ctx.stroke();
     });
 
-    // Hapus tetesan yang jatuh dan buat cipratan di bagian bawah
     for (let i = drops.length - 1; i >= 0; i--) {
       const d = drops[i];
       if (d.y < d.floor) continue;
@@ -928,7 +902,6 @@
     ctx.restore();
 
     if (striking) {
-      // Kilatan menerangi seluruh layar
       const flash =
         0.45 * Math.max(0, 1 - age / 0.14) +
         0.28 * Math.max(0, 1 - Math.abs(age - 0.21) / 0.08);
@@ -938,7 +911,6 @@
         ctx.fillRect(0, 0, w, h);
       }
 
-      // Getaran singkat saat petir menyambar
       if (active && age < 0.2) {
         const shake = 9 * scale * (1 - age / 0.2);
         ctx.drawImage(canvas, rand(-shake, shake), rand(-shake, shake));
@@ -1009,7 +981,6 @@
     const spotCount = power >= 2 ? 6 : 4;
     const beamLen = Math.hypot(w, h) * 1.18;
 
-    // Bar truss lampu di bagian atas
     l.save();
     l.fillStyle = "rgba(10, 12, 24, 0.72)";
     l.fillRect(0, 0, w, 10 * scale);
@@ -1020,7 +991,6 @@
       const topX = ((i + 0.5) / spotCount) * w;
       const topY = 8 * scale;
 
-      // Sudut sapuan lampu sorot mengarah ke tengah panggung
       const aimCenter = Math.atan2(h * 0.62 - topY, w * 0.5 - topX);
       const sweep = Math.sin(now * 2.1 + i * 1.45) * 0.52;
       const angle = aimCenter * 0.55 + Math.PI * 0.22 + sweep;
@@ -1036,7 +1006,6 @@
       const cx = topX + Math.cos(angle) * beamLen;
       const cy = topY + Math.sin(angle) * beamLen;
 
-      // 1. Kerucut cahaya sorot utama (volumetric beam)
       const coneGrad = l.createLinearGradient(topX, topY, cx, cy);
       coneGrad.addColorStop(0, "rgba(255, 255, 255, 0.92)");
       coneGrad.addColorStop(0.14, color);
@@ -1056,7 +1025,6 @@
       l.closePath();
       l.fill();
 
-      // 2. Inti sorotan lebih terang di tengah kerucut cahaya
       const coreSpread = spread * 0.42;
       const clx = topX + Math.cos(angle - coreSpread) * beamLen * 0.85;
       const cly = topY + Math.sin(angle - coreSpread) * beamLen * 0.85;
@@ -1072,7 +1040,6 @@
       l.closePath();
       l.fill();
 
-      // 3. Lingkaran cahaya sorot di lantai / area bawah layar
       const tFloor = (h * 0.9 - topY) / Math.max(0.25, Math.sin(angle));
       const floorX = topX + Math.cos(angle) * tFloor;
       const floorY = h * 0.9;
@@ -1097,13 +1064,11 @@
         l.restore();
       }
 
-      // 4. Unit housing lampu sorot & lensa menyala di atas
       l.globalCompositeOperation = "source-over";
       l.globalAlpha = 0.95;
       l.translate(topX, topY);
       l.rotate(angle - Math.PI / 2);
 
-      // Badan lampu sorot
       l.fillStyle = "#161b2e";
       l.strokeStyle = "rgba(255, 255, 255, 0.35)";
       l.lineWidth = 1.2 * scale;
@@ -1112,7 +1077,6 @@
       l.fill();
       l.stroke();
 
-      // Lensa lampu sorot bersinar
       l.shadowBlur = 18 * scale;
       l.shadowColor = color;
       l.fillStyle = "#ffffff";
@@ -1124,7 +1088,6 @@
     }
   }
 
-  // Gaya laser konser. Warna berganti mengikuti ketukan.
   const LASER_BPM = 128;
   const LASER_COLORS = ["#00f5ff", "#ff2a85", "#8dff3a", "#b537ff"];
 
@@ -1137,7 +1100,6 @@
     const tx = ox + Math.cos(angle) * length;
     const ty = oy + Math.sin(angle) * length;
 
-    // Pendar lebar, sinar warna, lalu inti putih
     [
       [width * 5, 0.16, color],
       [width * 2, 0.7, color],
@@ -1166,7 +1128,6 @@
     l.fill();
   }
 
-  // Kipas laser dari tengah atas, di BELAKANG orang
   function drawLaserFan(l, w, h, scale, now, power) {
     const { index, hit } = laserBeat(now);
     const color = LASER_COLORS[index % LASER_COLORS.length];
@@ -1175,7 +1136,6 @@
     const ox = w / 2;
     const oy = 12 * scale;
 
-    // Kipas membuka, menutup, dan berayun
     const spread = 0.7 + 1.3 * (0.5 + 0.5 * Math.sin(now * 1.7));
     const center = Math.PI / 2 + Math.sin(now * 0.9) * 0.3;
     const angles = Array.from(
@@ -1187,7 +1147,6 @@
     l.globalCompositeOperation = "screen";
     l.lineCap = "round";
 
-    // Lembaran cahaya tipis di antara sinar
     const sheet = l.createRadialGradient(ox, oy, 0, ox, oy, length);
     sheet.addColorStop(0, color);
     sheet.addColorStop(1, "rgba(0, 0, 0, 0)");
@@ -1212,7 +1171,6 @@
     l.restore();
   }
 
-  // Sinar tebal menyilang dari sudut bawah, di BELAKANG orang
   function drawLaserCross(l, w, h, scale, now, power) {
     const { index, hit } = laserBeat(now);
     const beams = power >= 2 ? 2 : 1;
@@ -1243,7 +1201,8 @@
   }
 
   function drawDisco(active, power, now, w, h, scale, personCanvas) {
-    discoIntensity += ((active ? 1 : 0) - discoIntensity) * 0.16;
+    discoIntensity += ((active ? 1 : 0) - discoIntensity) * (active ? 0.16 : 0.3);
+    if (!active && discoIntensity < 0.02) discoSparks.length = 0;
 
     const I = discoIntensity;
     if (I < 0.02 && discoSparks.length === 0) return;
@@ -1281,10 +1240,8 @@
 
     const beatPulse = 0.68 + 0.32 * Math.sin(now * 10);
 
-    // 1. Lampu sorot panggung (Stage Spotlights)
     drawStageSpotlights(l, w, h, scale, now, power, colors, beatPulse);
 
-    // 2. Cincin shockwave laser di tengah layar
     for (let rIdx = 0; rIdx < 2; rIdx++) {
       const prog = (now * 0.95 + rIdx * 0.5) % 1;
       const radius = (30 + prog * Math.min(w, h) * 0.58);
@@ -1303,11 +1260,9 @@
       l.restore();
     }
 
-    // 3. Semua laser digambar sebelum orang, jadi berada di belakang
     drawLaserFan(l, w, h, scale, now, power);
     drawLaserCross(l, w, h, scale, now, power);
 
-    // 4. Partikel percikan laser (discoSparks)
     for (let i = discoSparks.length - 1; i >= 0; i--) {
       const s = discoSparks[i];
       s.x += s.vx;
@@ -1345,7 +1300,6 @@
       l.restore();
     }
 
-    // 5. Partikel cahaya melayang latar
     for (let i = 0; i < 42; i++) {
       const px = (
         (i * 79 + now * 55 * (i % 2 ? 1 : -1)) %
@@ -1372,11 +1326,9 @@
       l.restore();
     }
 
-    // Tampilkan subjek orang di depan sorotan latar, lalu beri rim-light sorot lembut di atasnya
     if (personCanvas) {
       l.drawImage(personCanvas, 0, 0, w, h);
 
-      // Efek cahaya sorot lembut yang mengenai tubuh di panggung
       l.save();
       l.globalCompositeOperation = "screen";
       l.globalAlpha = 0.14 * beatPulse;
@@ -1424,7 +1376,6 @@
   const BIG_FONT = px => `${px}px "Anton", Impact, sans-serif`;
   const SCRIPT_FONT = px => `700 ${px}px "Caveat", cursive`;
 
-  // Posisi bergantian: kiri atas, kanan bawah, kanan atas, kiri bawah
   const LYRIC_SPOTS = [
     { side: -1, y: 0.2, tilt: -0.07, color: "#00f5ff" },
     { side: 1, y: 0.62, tilt: 0.06, color: "#ff2a85" },
@@ -1432,12 +1383,9 @@
     { side: -1, y: 0.62, tilt: -0.06, color: "#8dff3a" }
   ];
 
-  // Kecepatan mengetik paling lambat (detik per huruf)
   const TYPE_SPEED = 0.08;
-  // Jeda antar kata, setara sekian huruf
   const WORD_PAUSE = 2;
 
-  // Kata terpanjang jadi sorotan; kata lain disusun pendek per baris
   function layoutLyric(text) {
     const words = text.split(/\s+/);
     const star = words.reduce(
@@ -1464,7 +1412,6 @@
     if (!lyricsEnabled || !lyrics.length) return;
     if (backgroundMusic.paused && !backgroundMusic.ended) return;
 
-    // Setelah lagu habis, waktu tetap berjalan agar baris terakhir tidak terpotong
     const time = backgroundMusic.ended
       ? backgroundMusic.duration + (performance.now() / 1000 - musicEndedAt)
       : backgroundMusic.currentTime;
@@ -1473,7 +1420,6 @@
 
     while (index + 1 < lyrics.length && lyrics[index + 1].time <= time) index++;
 
-    // Penanda kosong setelah baris terakhir tidak langsung menghapusnya
     let lastText = lyrics.length - 1;
     while (lastText >= 0 && !lyrics[lastText].text) lastText--;
     if (index > lastText) index = lastText;
@@ -1487,17 +1433,13 @@
 
     if (time >= end) return;
 
-    // Baris terakhir diketik dengan kecepatan normal, bukan diulur
     const duration = isFinal ? 4 : Math.max(0.4, end - line.time);
     const age = time - line.time;
-
-    // Teks membesar dan memudar sesaat sebelum berganti
     const exit = Math.max(0, 1 - (end - time) / (isFinal ? 0.8 : 0.18));
 
     const spot = LYRIC_SPOTS[index % LYRIC_SPOTS.length];
     const rows = layoutLyric(line.text.toUpperCase());
 
-    // Jadwal ketik: kata muncul bergantian, huruf demi huruf
     const words = line.text.split(/\s+/);
     const starts = [];
     let units = 0;
@@ -1507,7 +1449,6 @@
       units += Array.from(word).length + WORD_PAUSE;
     });
 
-    // Baris cepat diketik lebih cepat agar selesai sebelum berganti
     const charTime = Math.min(TYPE_SPEED, (duration * 0.7) / units);
     const typedUnits = age / charTime;
     const base = 38 * scale;
@@ -1521,7 +1462,6 @@
     ctx.textBaseline = "middle";
     ctx.lineJoin = "round";
 
-    // Ukur tiap baris agar blok teks muat di sisi layar
     const sizes = rows.map(row => {
       ctx.font = fontFor(row[0].star);
       const gap = base * 0.28;
@@ -1566,7 +1506,6 @@
           const shown = Math.min(letters.length, Math.floor(since) + 1);
           const typed = letters.slice(0, shown).join("");
 
-          // Hentakan kecil saat kata mulai diketik
           const hit = Math.max(0, 1 - (since * charTime) / 0.16);
           const isLast = item.order === words.length - 1;
           const isTyping = isLast || typedUnits < starts[item.order + 1];
@@ -1578,7 +1517,6 @@
 
           const left = -width / 2;
 
-          // Bayangan tebal bergeser ala teks editan
           ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
           ctx.fillText(typed, left + 4 * scale, 5 * scale);
 
@@ -1594,7 +1532,6 @@
           ctx.fillStyle = item.star ? spot.color : "#ffffff";
           ctx.fillText(typed, left, 0);
 
-          // Kursor ketik, berkedip setelah kata terakhir selesai
           const done = isLast && shown === letters.length;
 
           if (isTyping && (!done || Math.floor(time * 3) % 2 === 0)) {
@@ -1621,10 +1558,6 @@
     ctx.restore();
   }
 
-  // ==========================================
-  // TAMPILAN LANDMARK TANGAN
-  // ==========================================
-
   function drawSkeleton(landmarks) {
     if (!window.drawConnectors || !window.HAND_CONNECTIONS) return;
 
@@ -1649,10 +1582,6 @@
     );
   }
 
-  // ==========================================
-  // HASIL DETEKSI MEDIAPIPE
-  // ==========================================
-
   function processResults(results) {
     state.lastHands = results.multiHandLandmarks || [];
     state.lastHanded = results.multiHandedness || [];
@@ -1661,10 +1590,6 @@
   function processSegmentation(results) {
     state.lastMask = results.segmentationMask || null;
   }
-
-  // ==========================================
-  // MEMUAT MODEL
-  // ==========================================
 
   async function initModels() {
     if (!window.Hands) {
@@ -1707,10 +1632,6 @@
       }
     }
   }
-
-  // ==========================================
-  // PROSES KAMERA DAN GESTURE
-  // ==========================================
 
   async function tick(currentSession) {
     if (!state.running || currentSession !== state.sessionId) {
@@ -1840,7 +1761,6 @@
           ? (rawLabel === "Left" ? "Kanan" : "Kiri")
           : (rawLabel === "Left" ? "Kiri" : "Kanan");
 
-        // Teks dan landmark digambar nanti agar bisa berada di depan efek
         handOverlays.push(() => {
           ctx.save();
           ctx.fillStyle = "#75f0c4";
@@ -1867,7 +1787,6 @@
         twoHeart.x = center.x * w;
         twoHeart.y = center.y * h;
       } else if (twoHeart.active && now - twoHeart.lastSeen > HEART_KEEP_TIME) {
-        // Gesture dilepas: ulang dari hati utuh pada gesture berikutnya
         twoHeart.active = false;
         twoHeart.split = false;
       }
@@ -1876,7 +1795,6 @@
         const p = { x: twoHeart.x, y: twoHeart.y };
         const age = now - twoHeart.start;
 
-        // Partikel merah muda hanya selama hati masih utuh
         if (center && age < HEART_BREAK_AT) {
           heartPts.push({
             ...p,
@@ -1892,57 +1810,6 @@
         });
       }
 
-      // ========================================
-      // LATCH MODE METAL / ROCK
-      // ========================================
-
-      const isOpenCVMode = document.body.classList.contains("opencv-theme");
-
-      // Metal dianggap dilepas jika hilang lebih dari METAL_RELEASE_TIME,
-      // sehingga deteksi yang putus sesaat tidak memicu saklar lagi.
-      const newMetalGesture = counts.disco > 0 && !state.metalHeld;
-
-      if (counts.disco > 0) {
-        state.metalHeld = true;
-        state.metalLastSeen = now;
-      } else if (now - state.metalLastSeen > METAL_RELEASE_TIME) {
-        state.metalHeld = false;
-      }
-
-      if (isOpenCVMode) {
-        // Mode OpenCV: satu gesture menyalakan, gesture berikutnya mematikan.
-        // Menahan tangan tidak mengubah apa pun.
-        if (newMetalGesture) {
-          state.discoLocked = !state.discoLocked;
-
-          if (state.discoLocked) {
-            state.power.disco = Math.min(2, counts.disco);
-            spawnDiscoBurst(w, h, scale, 36);
-          }
-        }
-      } else {
-        // Mode Website Preview: perilaku lama
-        if (counts.disco > 0 && now >= state.discoLockCooldownUntil) {
-          if (!state.discoLocked) {
-            state.discoLocked = true;
-            state.discoLockCooldownUntil = now + 1.0;
-            state.power.disco = Math.max(state.power.disco, Math.min(2, counts.disco));
-            spawnDiscoBurst(w, h, scale, 36);
-          } else {
-            state.discoLocked = false;
-            state.discoLockCooldownUntil = now + 1.0;
-          }
-        }
-      }
-
-      if (state.discoLocked) {
-        state.power.disco = Math.max(state.power.disco, counts.disco || 1);
-      }
-
-      // ========================================
-      // PEMUTARAN MUSIK OTOMATIS
-      // ========================================
-
       const gestureActive =
         counts.rain > 0 ||
         counts.heart > 0 ||
@@ -1954,10 +1821,6 @@
 
       gestureWasActive = gestureActive;
 
-      // ========================================
-      // UPDATE STATUS GESTURE
-      // ========================================
-
       Object.keys(counts).forEach(k => {
         if (counts[k] > 0) {
           state.lastSeen[k] = now;
@@ -1966,9 +1829,10 @@
       });
 
       const rainActive = now - state.lastSeen.rain < HOLD_TIME;
-      const discoActive =
-        state.discoLocked ||
-        (!isOpenCVMode && now - state.lastSeen.disco < HOLD_TIME);
+      const discoActive = now - state.lastSeen.disco < METAL_HOLD_TIME;
+
+      if (discoActive && !state.discoOn) spawnDiscoBurst(w, h, scale, 36);
+      state.discoOn = discoActive;
 
       drawRain(
         rainActive,
@@ -1978,10 +1842,6 @@
         h,
         scale
       );
-
-      // ========================================
-      // SEGMENTASI ORANG
-      // ========================================
 
       let personCanvas = null;
 
@@ -2025,15 +1885,7 @@
         personCanvas
       );
 
-      // ========================================
-      // LANDMARK DI DEPAN EFEK
-      // ========================================
-
       handOverlays.forEach(draw => draw());
-
-      // ========================================
-      // PARTIKEL HATI
-      // ========================================
 
       if (
         state.frame % HEART_SPAWN_EVERY === 0 &&
@@ -2054,10 +1906,6 @@
       drawShards(scale);
       drawLyrics(w, h, scale);
 
-      // ========================================
-      // PETUNJUK GESTURE & STATUS METAL LOCK
-      // ========================================
-
       ctx.save();
       ctx.fillStyle = "rgba(5,9,17,.55)";
       ctx.fillRect(
@@ -2075,7 +1923,7 @@
         h - 17
       );
 
-      if (state.discoLocked) {
+      if (discoActive) {
         ctx.fillStyle = "#ff4db8";
         ctx.font = `700 ${Math.max(11, 13 * scale)}px DM Sans`;
         ctx.textAlign = "right";
@@ -2086,10 +1934,6 @@
         );
       }
       ctx.restore();
-
-      // ========================================
-      // FPS
-      // ========================================
 
       state.fpsCount++;
       const t = performance.now();
@@ -2110,10 +1954,6 @@
     }
   }
 
-  // ==========================================
-  // MULAI KAMERA
-  // ==========================================
-
   async function startCamera() {
     if (state.starting || state.running) return;
     state.starting = true;
@@ -2133,30 +1973,57 @@
         );
       }
 
-      state.stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: state.front ? "user" : "environment",
-          width: { ideal: 640 },
-          height: { ideal: 480 }
+      const constraintsList = [
+        {
+          video: {
+            facingMode: { ideal: state.front ? "user" : "environment" },
+            width: { ideal: 640 },
+            height: { ideal: 480 }
+          },
+          audio: false
         },
-        audio: false
-      });
+        {
+          video: true,
+          audio: false
+        }
+      ];
+
+      let stream = null;
+      let lastMediaErr = null;
+
+      for (const constraints of constraintsList) {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia(constraints);
+          break;
+        } catch (e) {
+          lastMediaErr = e;
+          if (e && e.name === "NotAllowedError") break;
+        }
+      }
+
+      if (!stream) {
+        throw lastMediaErr || new Error("Tidak dapat mengakses kamera.");
+      }
 
       if (currentSession !== state.sessionId) {
-        state.stream.getTracks().forEach(t => t.stop());
-        state.stream = null;
+        stream.getTracks().forEach(t => t.stop());
         return;
       }
 
+      state.stream = stream;
       video.srcObject = state.stream;
       await video.play();
+
+      try {
+        backgroundMusic.load();
+      } catch (e) {}
 
       if (currentSession !== state.sessionId) return;
 
       state.running = true;
       state.processing = false;
       placeholder.hidden = true;
-placeholder.style.display = "none";
+      placeholder.style.display = "none";
 
       statusPill.classList.add("on");
       statusPill.querySelector("span").textContent = "LIVE";
@@ -2188,10 +2055,6 @@ placeholder.style.display = "none";
     }
   }
 
-  // ==========================================
-  // HENTIKAN KAMERA
-  // ==========================================
-
   function stopCamera() {
     state.sessionId++;
     state.running = false;
@@ -2213,7 +2076,7 @@ placeholder.style.display = "none";
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
     placeholder.hidden = false;
-placeholder.style.display = "flex";
+    placeholder.style.display = "flex";
     statusPill.classList.remove("on");
     statusPill.querySelector("span").textContent = "OFFLINE";
     statusText.textContent = "Kamera dihentikan";
@@ -2232,10 +2095,7 @@ placeholder.style.display = "flex";
     state.lastHands = [];
     state.lastMask = null;
     state.lastHanded = [];
-    state.discoLocked = false;
-    state.discoLockCooldownUntil = 0;
-    state.metalHeld = false;
-    state.metalLastSeen = 0;
+    state.discoOn = false;
 
     state.lastSeen = {
       rain: 0,
@@ -2249,11 +2109,8 @@ placeholder.style.display = "flex";
     wasRain = false;
   }
 
-  // ==========================================
-  // GANTI KAMERA
-  // ==========================================
-
   flipBtn.addEventListener("click", async () => {
+    if (state.starting) return;
     const wasRunning = state.running;
 
     stopCamera();
@@ -2263,10 +2120,6 @@ placeholder.style.display = "flex";
       await startCamera();
     }
   });
-
-  // ==========================================
-  // EVENT TOMBOL
-  // ==========================================
 
   startBtn.addEventListener("click", startCamera);
   stopBtn.addEventListener("click", stopCamera);
