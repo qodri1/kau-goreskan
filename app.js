@@ -1029,6 +1029,162 @@
   }
 
   // ==========================================
+  // EFEK AURA METAL / ROCK (DI BELAKANG TANGAN)
+  // ==========================================
+
+  const AURA_HOLD = 0.15;
+  const auraCanvas = document.createElement("canvas");
+  const auraCtx = auraCanvas.getContext("2d");
+
+  let auraHands = [];
+  let auraSeen = 0;
+  let auraIntensity = 0;
+
+  function resetMetalAura() {
+    auraHands = [];
+    auraSeen = 0;
+    auraIntensity = 0;
+  }
+
+  // metalHands: hanya tangan yang saat ini membentuk Metal Sign
+  function updateMetalAura(metalHands, otherGesture, now) {
+    if (metalHands.length) {
+      auraHands = metalHands;
+      auraSeen = now;
+      auraIntensity += (1 - auraIntensity) * 0.3;
+    } else if (otherGesture || now - auraSeen > AURA_HOLD) {
+      resetMetalAura();
+    }
+  }
+
+  function palmGeometry(lm, w, h) {
+    const pts = lm.map(p => ({ x: p.x * w, y: p.y * h }));
+    const ids = [0, 5, 9, 13, 17];
+
+    return {
+      pts,
+      x: ids.reduce((sum, i) => sum + pts[i].x, 0) / ids.length,
+      y: ids.reduce((sum, i) => sum + pts[i].y, 0) / ids.length,
+      size: Math.max(dist(pts[0], pts[9]), dist(pts[5], pts[17]) * 1.3, 20)
+    };
+  }
+
+  // Melubangi aura mengikuti bentuk tangan, sehingga aura tampak di belakangnya
+  function cutOutHand(l, lm, w, h) {
+    const { pts, size } = palmGeometry(lm, w, h);
+
+    const trace = (ids, close = false) => {
+      l.beginPath();
+      ids.forEach((id, i) =>
+        i ? l.lineTo(pts[id].x, pts[id].y) : l.moveTo(pts[id].x, pts[id].y)
+      );
+      if (close) l.closePath();
+    };
+
+    const fingers = [
+      [1, 2, 3, 4],
+      [5, 6, 7, 8],
+      [9, 10, 11, 12],
+      [13, 14, 15, 16],
+      [17, 18, 19, 20]
+    ];
+
+    l.save();
+    l.globalCompositeOperation = "destination-out";
+    l.lineCap = "round";
+    l.lineJoin = "round";
+    l.fillStyle = "#000";
+    l.strokeStyle = "#000";
+
+    // Dua lapis: tepi luar lembut, lalu bagian dalam penuh
+    [[0.14, 0.45], [0, 1]].forEach(([extra, alpha]) => {
+      l.globalAlpha = alpha;
+
+      trace([0, 1, 2, 5, 9, 13, 17], true);
+      l.lineWidth = size * (0.34 + extra);
+      l.stroke();
+      l.fill();
+
+      fingers.forEach((ids, i) => {
+        trace(ids);
+        l.lineWidth = size * ((i === 0 ? 0.34 : 0.26) + extra);
+        l.stroke();
+      });
+
+      // Pergelangan tangan
+      l.beginPath();
+      l.moveTo(pts[0].x, pts[0].y);
+      l.lineTo(
+        pts[0].x + (pts[0].x - pts[9].x) * 0.7,
+        pts[0].y + (pts[0].y - pts[9].y) * 0.7
+      );
+      l.lineWidth = size * (0.62 + extra);
+      l.stroke();
+    });
+
+    l.restore();
+  }
+
+  function drawMetalAura(allHands, now, w, h, scale) {
+    if (!auraHands.length || auraIntensity < 0.02) return;
+
+    if (auraCanvas.width !== w || auraCanvas.height !== h) {
+      auraCanvas.width = w;
+      auraCanvas.height = h;
+    }
+
+    const l = auraCtx;
+    l.clearRect(0, 0, w, h);
+
+    const ringColors = ["#00f5ff", "#b537ff", "#ff2a85"];
+
+    auraHands.forEach(lm => {
+      const { x, y, size } = palmGeometry(lm, w, h);
+      const pulse = 1 + 0.1 * Math.sin(now * 8);
+      const radius = size * 2.1 * pulse;
+
+      l.save();
+
+      // 1. Cahaya radial di belakang telapak
+      const glow = l.createRadialGradient(x, y, size * 0.2, x, y, radius);
+      glow.addColorStop(0, "rgba(255, 255, 255, 0.95)");
+      glow.addColorStop(0.22, "rgba(0, 245, 255, 0.88)");
+      glow.addColorStop(0.5, "rgba(181, 55, 255, 0.68)");
+      glow.addColorStop(0.75, "rgba(255, 42, 133, 0.42)");
+      glow.addColorStop(1, "rgba(255, 42, 133, 0)");
+
+      l.fillStyle = glow;
+      l.beginPath();
+      l.arc(x, y, radius, 0, Math.PI * 2);
+      l.fill();
+
+      // 2. Lingkaran energi yang berdenyut dan melebar
+      for (let i = 0; i < 3; i++) {
+        const wave = (now * 0.9 + i / 3) % 1;
+
+        l.globalAlpha = 1 - wave;
+        l.strokeStyle = ringColors[i];
+        l.shadowColor = ringColors[i];
+        l.shadowBlur = 20 * scale;
+        l.lineWidth = Math.max(1.5, (7 - 5 * wave) * scale);
+        l.beginPath();
+        l.arc(x, y, size * (1 + 1.7 * wave), 0, Math.PI * 2);
+        l.stroke();
+      }
+
+      l.restore();
+    });
+
+    // Semua tangan dikecualikan agar aura tidak menutupi tangan mana pun
+    allHands.forEach(lm => cutOutHand(l, lm, w, h));
+
+    ctx.save();
+    ctx.globalAlpha = auraIntensity;
+    ctx.drawImage(auraCanvas, 0, 0);
+    ctx.restore();
+  }
+
+  // ==========================================
   // TAMPILAN LANDMARK TANGAN
   // ==========================================
 
@@ -1205,6 +1361,9 @@
 
       const center = twoHandHeart(normalizedHands);
 
+      const metalHands = [];
+      const handOverlays = [];
+
       normalizedHands.forEach((lm, i) => {
         const up = fingersUp(lm);
         let gesture = "";
@@ -1235,6 +1394,7 @@
           gesture = "Jempol bawah";
         } else if (rock(lm, up)) {
           counts.disco++;
+          metalHands.push(lm);
           gesture = "Metal";
         }
 
@@ -1245,17 +1405,20 @@
           ? (rawLabel === "Left" ? "Kanan" : "Kiri")
           : (rawLabel === "Left" ? "Kiri" : "Kanan");
 
-        ctx.save();
-        ctx.fillStyle = "#75f0c4";
-        ctx.font = `600 ${Math.max(12, 14 * scale)}px DM Sans`;
-        ctx.fillText(
-          `${handLabel}: ${up.filter(Boolean).length} jari${gesture ? " | " + gesture : ""}`,
-          x - 60 * scale,
-          y + 40 * scale
-        );
-        ctx.restore();
+        // Teks dan landmark digambar nanti agar bisa berada di depan efek
+        handOverlays.push(() => {
+          ctx.save();
+          ctx.fillStyle = "#75f0c4";
+          ctx.font = `600 ${Math.max(12, 14 * scale)}px DM Sans`;
+          ctx.fillText(
+            `${handLabel}: ${up.filter(Boolean).length} jari${gesture ? " | " + gesture : ""}`,
+            x - 60 * scale,
+            y + 40 * scale
+          );
+          ctx.restore();
 
-        drawSkeleton(lm);
+          drawSkeleton(lm);
+        });
       });
 
       if (center) {
@@ -1326,6 +1489,19 @@
       const discoActive =
         state.discoLocked || (now - state.lastSeen.disco < HOLD_TIME);
 
+      updateMetalAura(
+        metalHands,
+        counts.rain > 0 || counts.heart > 0,
+        now
+      );
+
+      // Saat disko/aura tampil, landmark digambar setelah efek tersebut.
+      // Selain itu, urutan gambarnya sama seperti sebelumnya.
+      const overlayOnTop =
+        discoActive || discoIntensity > 0.02 || auraHands.length > 0;
+
+      if (!overlayOnTop) handOverlays.forEach(draw => draw());
+
       drawRain(
         rainActive,
         state.power.rain,
@@ -1380,6 +1556,14 @@
         scale,
         personCanvas
       );
+
+      // ========================================
+      // AURA METAL, LALU LANDMARK DI DEPANNYA
+      // ========================================
+
+      drawMetalAura(normalizedHands, now, w, h, scale);
+
+      if (overlayOnTop) handOverlays.forEach(draw => draw());
 
       // ========================================
       // PARTIKEL HATI
@@ -1590,6 +1774,7 @@ placeholder.style.display = "flex";
     rainIntensity = 0;
     discoIntensity = 0;
     wasRain = false;
+    resetMetalAura();
   }
 
   // ==========================================
