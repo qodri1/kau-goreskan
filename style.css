@@ -629,3 +629,94 @@ footer {
   }
 }
 
+/* ================================
+   OPENCV LIGHT THEME
+================================ */
+
+body.opencv-theme {
+  --bg: #f3f4f6;
+  --panel: #ffffff;
+  --panel2: #e9edf2;
+  --line: rgba(15, 23, 42, 0.15);
+  --muted: #64748b;
+  --text: #1e293b;
+  --purple: #64748b;
+  --cyan: #0891b2;
+
+  background: #e9edf2 !important;
+  color: #1e293b !important;
+}
+
+/* Panel dan kartu */
+body.opencv-theme .camera-card,
+body.opencv-theme .panel,
+body.opencv-theme .card,
+body.opencv-theme .gesture-card,
+body.opencv-theme .guide-card {
+  background: #ffffff !important;
+  border-color: #d1d5db !important;
+  color: #1e293b !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+
+/* Area kamera seperti jendela OpenCV */
+body.opencv-theme .camera-card {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 6px !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+/* Area preview */
+body.opencv-theme .stage,
+body.opencv-theme .camera-stage {
+  background: #000000 !important;
+  border-color: #cbd5e1 !important;
+}
+
+/* Teks */
+body.opencv-theme h1,
+body.opencv-theme h2,
+body.opencv-theme h3,
+body.opencv-theme p,
+body.opencv-theme span,
+body.opencv-theme label {
+  color: #1e293b;
+}
+
+/* Label preview */
+body.opencv-theme .stage-label {
+  background: #f1f5f9 !important;
+  color: #334155 !important;
+}
+
+/* Tombol */
+body.opencv-theme button {
+  background: #e2e8f0;
+  color: #1e293b;
+  border-color: #cbd5e1;
+}
+
+body.opencv-theme button:hover {
+  background: #cbd5e1;
+}
+
+/* Tombol mode aktif */
+body.opencv-theme .mode-btn.active {
+  background: #2563eb !important;
+  color: #ffffff !important;
+  border-color: #2563eb !important;
+}
+
+/* Placeholder kamera */
+body.opencv-theme .stage-placeholder {
+  background: #000000;
+  color: #ffffff;
+}
+
+/* Status */
+body.opencv-theme .status-pill {
+  background: #e2e8f0 !important;
+  color: #334155 !important;
+}
+
