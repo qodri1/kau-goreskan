@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="id">
 <head>
@@ -12,6 +11,34 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="/style.css">
+
+  <style>
+    /* Saklar lirik kecil di pojok kartu kamera */
+    .head-tools { display: flex; align-items: center; gap: 7px; }
+    .head-tools .lyrics-switch { align-items: center; gap: 1px; padding: 2px; border-radius: 20px; }
+    .head-tools .lyrics-icon { font-size: 10px; padding: 0 4px; opacity: .6; }
+    .head-tools .lyrics-switch .mode-btn {
+      flex: none; padding: 3px 7px; font-size: 9px; line-height: 1.2; border-radius: 20px;
+    }
+
+    /* Tombol donasi */
+    .donate { display: flex; justify-content: center; padding-top: 26px; }
+    .donate-link {
+      display: flex; align-items: center; gap: 11px; padding: 8px 18px 8px 8px;
+      border: 1px solid var(--line); border-radius: 40px; color: var(--text);
+      text-decoration: none; transition: transform .2s, border-color .2s;
+    }
+    .donate-link:hover, .donate-link:focus-visible { transform: translateY(-2px); border-color: #ff5c9d; }
+    .donate-logo {
+      display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%;
+      background: linear-gradient(135deg, #9a83ff, #ff5c9d); color: #fff; font-size: 18px;
+      animation: donate-beat 1.6s ease-in-out infinite;
+    }
+    .donate-link b { display: block; font-size: 12px; }
+    .donate-link small { display: block; font-size: 10px; color: var(--muted); }
+    @keyframes donate-beat { 50% { transform: scale(1.12); } }
+    @media (prefers-reduced-motion: reduce) { .donate-logo { animation: none; } }
+  </style>
 </head>
 
 <body>
@@ -49,9 +76,17 @@
             <div class="camera-sub" id="statusText">Kamera belum dimulai</div>
           </div>
 
-          <div class="status-pill" id="statusPill">
-            <i></i>
-            <span>OFFLINE</span>
+          <div class="head-tools">
+            <div class="mode-switch lyrics-switch" role="group" aria-label="Lirik lagu">
+              <span class="lyrics-icon" title="Lirik lagu">♪</span>
+              <button type="button" class="mode-btn active" id="lyricsOn" aria-pressed="true">On</button>
+              <button type="button" class="mode-btn" id="lyricsOff" aria-pressed="false">Off</button>
+            </div>
+
+            <div class="status-pill" id="statusPill">
+              <i></i>
+              <span>OFFLINE</span>
+            </div>
           </div>
         </div>
 
@@ -200,6 +235,24 @@
       </aside>
 
     </section>
+
+    <!-- TOMBOL DONASI -->
+    <div class="donate">
+      <!-- GANTI nilai href di bawah dengan link donasi kamu -->
+      <a
+        class="donate-link"
+        href="https://saweria.co/dreeac"
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Dukung lewat donate (membuka tab baru)"
+      >
+        <span class="donate-logo" aria-hidden="true">♥</span>
+        <span>
+          <b>Dukung @dreeaccc</b>
+          <small>Klik untuk donate</small>
+        </span>
+      </a>
+    </div>
 
     <footer>
       <span>Proyek ini merupakan hasil fork dan pengembangan lanjutan dari gavin-ui (© mas_vinn2).</span>
