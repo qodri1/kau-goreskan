@@ -124,32 +124,21 @@
   <script src="/app.js"></script>
 
   <!-- PENGATUR MODE TAMPILAN -->
-  <script>
-    const cameraCard = document.getElementById("cameraCard");
-    const websiteMode = document.getElementById("websiteMode");
-    const opencvMode = document.getElementById("opencvMode");
+<script>
+  const websiteMode = document.getElementById("websiteMode");
+  const opencvMode = document.getElementById("opencvMode");
 
-    function setCameraMode(mode) {
-      const isOpenCV = mode === "opencv";
+  websiteMode.addEventListener("click", () => {
+    document.body.classList.remove("opencv-theme");
+    websiteMode.classList.add("active");
+    opencvMode.classList.remove("active");
+  });
 
-      cameraCard.classList.toggle("mode-opencv", isOpenCV);
-
-      websiteMode.classList.toggle("active", !isOpenCV);
-      opencvMode.classList.toggle("active", isOpenCV);
-
-      websiteMode.setAttribute("aria-pressed", String(!isOpenCV));
-      opencvMode.setAttribute("aria-pressed", String(isOpenCV));
-    }
-
-    websiteMode.addEventListener("click", () => {
-      setCameraMode("website");
-    });
-
-    opencvMode.addEventListener("click", () => {
-      setCameraMode("opencv");
-    });
-
-    setCameraMode("website");
-  </script>
+  opencvMode.addEventListener("click", () => {
+    document.body.classList.add("opencv-theme");
+    opencvMode.classList.add("active");
+    websiteMode.classList.remove("active");
+  });
+</script>
 </body>
 </html>
